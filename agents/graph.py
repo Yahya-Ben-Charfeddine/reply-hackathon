@@ -2,7 +2,8 @@
 
 from langgraph.graph import END, START, StateGraph
 
-from agents.coordinator import coordinator, parse_question
+from agents.coordinator import coordinator
+from agents.parser import parse_question
 # When a real agent is ready, import it here instead of its stub.
 from agents.stubs import demand_agent, inventory_agent, procurement_agent, production_agent
 from agents.state import State
