@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -124,9 +124,20 @@ def purchase_orders(request: Request):
 
 # ---------------------------------------------------------------- purchase requisition
 
+PR_EXAMPLE = {
+    "PurchaseRequisitionType": "NB",
+    "PurchaseReqnDescription": "Created by AI agents",
+    "to_PurchaseReqnItem": {"results": [
+        {"Material": "CEM-1001", "Plant": "DE01", "RequestedQuantity": "4000",
+         "DeliveryDate": "2026-12-21T00:00:00", "FixedSupplier": "SUP-200"}]},
+}
+
+
 @app.post(f"{ODATA}/API_PURCHASEREQ_PROCESS_SRV/A_PurchaseRequisitionHeader", status_code=201)
-async def create_purchase_requisition(request: Request):
-    body = await request.json()
+def create_purchase_requisition(
+    body: dict = Body(..., openapi_examples={"cement": {"summary": "4000 bags cement from SUP-200",
+                                                        "value": PR_EXAMPLE}}),
+):
     items_in = body.get("to_PurchaseReqnItem", {})
     items_in = items_in.get("results", items_in) if isinstance(items_in, dict) else items_in
     if not items_in:
