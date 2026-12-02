@@ -29,16 +29,14 @@ def load_tables() -> dict[str, pd.DataFrame]:
 
 def forecast(product: str, horizon_weeks: int = 12, uplift_pct: float = 0.0,
              start_week: date | None = None) -> pd.DataFrame:
-    """Columns: WeekStart, Product, ForecastQuantity, Lower, Upper (80 % interval)."""
-    d = load_tables()["customer_demand"]
-    hist = d[d.Product == product].tail(8)
-    level = hist.DemandQuantity.mean() * (1 + uplift_pct / 100)
-    last = pd.to_datetime(hist.WeekStart.iloc[-1])
-    weeks = pd.date_range(last + pd.Timedelta(weeks=1), periods=horizon_weeks, freq="W-MON")
-    # PLACEHOLDER: flat forecast. Replace with Prophet / XGBoost.
-    return pd.DataFrame({"WeekStart": weeks.date, "Product": product,
-                         "ForecastQuantity": round(level), "Lower": round(level * 0.8),
-                         "Upper": round(level * 1.2)})
+    """Columns: WeekStart, Product, ForecastQuantity, Lower, Upper (80 % interval).
+
+    Prophet (or same-week-last-year as fallback), see tools/forecast.py.
+    start_week: first forecast week; history from that week on is ignored (backtesting).
+    The model used is in df.attrs["model"].
+    """
+    from tools.forecast import forecast_table
+    return forecast_table(product, horizon_weeks, uplift_pct, start_week)
 
 
 def bullwhip_ratio(product: str | None = None, last_weeks: int = 52) -> pd.DataFrame:
