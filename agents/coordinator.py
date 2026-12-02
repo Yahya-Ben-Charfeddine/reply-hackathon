@@ -1,20 +1,8 @@
-"""The coordinator: first step (question -> Scenario) and last step (proposals -> plan)."""
+"""Last step of the graph: turn the agents' proposals into one recommended plan."""
 
 from agents.state import State
-from contracts.models import CoordinatorResult, PlanOption, Scenario
+from contracts.models import CoordinatorResult, PlanOption
 from tools.interfaces import simulate
-
-
-def parse_question(state: State) -> dict:
-    # STUB: always the same scenario. Next: let Claude read state["question"].
-    return {"scenario": Scenario(
-        name="Demo",
-        products=["CEM-1001"],
-        demand_uplift_pct=30,
-        uplift_weeks=12,
-        delayed_supplier="SUP-100",
-        supplier_delay_weeks=4,
-    )}
 
 
 def coordinator(state: State) -> dict:
