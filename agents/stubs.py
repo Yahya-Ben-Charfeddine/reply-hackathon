@@ -1,0 +1,68 @@
+"""Fake agents, so the whole graph runs before the real ones exist.
+
+Copy one into your own file (e.g. agents/inventory.py) to start your agent.
+Every agent is a function that reads the state and returns only what it adds.
+"""
+
+from agents.state import State
+from contracts.models import Action, ActionType, AgentName, AgentProposal
+from tools.interfaces import forecast, load_tables, project_inventory
+
+
+def demand_agent(state: State) -> dict:
+    # 1. Read the state
+    scenario = state["scenario"]
+    products = scenario.products or list(load_tables()["products"].Product)  # empty = all products
+
+    # 2. Let the tools do the math
+    forecasts = {p: forecast(p, scenario.uplift_weeks or 12, scenario.demand_uplift_pct) for p in products}
+
+    # 3. Fill in the form, 4. return it in a list
+    proposal = AgentProposal(
+        agent=AgentName.DEMAND,
+        summary=f"[stub] Forecast ready for {', '.join(products)}.",
+        rationale="[stub]",
+        confidence=0.5,
+    )
+    return {"forecasts": forecasts, "proposals": [proposal]}
+
+
+def inventory_agent(state: State) -> dict:
+    projections = {p: project_inventory(p, f) for p, f in state["forecasts"].items()}
+    proposal = AgentProposal(
+        agent=AgentName.INVENTORY,
+        summary="[stub] Stock runs out in week 6.",
+        rationale="[stub]",
+        confidence=0.5,
+    )
+    return {"projections": projections, "proposals": [proposal]}
+
+
+def procurement_agent(state: State) -> dict:
+    actions = [
+        Action(type=ActionType.SWITCH_SUPPLIER, product=p, week=table.WeekStart.iloc[1], quantity=2000, supplier="SUP-200")
+        for p, table in state["projections"].items()
+    ]
+    proposal = AgentProposal(
+        agent=AgentName.PROCUREMENT,
+        summary="[stub] Order 2,000 units from SUP-200 in week 2.",
+        actions=actions,
+        rationale="[stub]",
+        confidence=0.5,
+    )
+    return {"proposals": [proposal]}
+
+
+def production_agent(state: State) -> dict:
+    actions = [
+        Action(type=ActionType.PREBUILD, product=p, week=table.WeekStart.iloc[0], quantity=1000)
+        for p, table in state["projections"].items()
+    ]
+    proposal = AgentProposal(
+        agent=AgentName.PRODUCTION,
+        summary="[stub] Pre-build 1,000 units in week 1.",
+        actions=actions,
+        rationale="[stub]",
+        confidence=0.5,
+    )
+    return {"proposals": [proposal]}
