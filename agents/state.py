@@ -1,0 +1,21 @@
+"""The whiteboard: LangGraph passes this state from agent to agent."""
+
+from operator import add
+from typing import Annotated, Literal, TypedDict
+
+import pandas as pd
+
+from contracts.models import AgentProposal, CoordinatorResult, Scenario
+
+
+class State(TypedDict, total=False):
+    question: str                                   # what the planner typed
+    mode: Literal["isolated", "coordinated"]        # do the agents share information?
+    scenario: Scenario                              # written by the parser
+
+    # Numbers one agent passes to the next, as {product: table}
+    forecasts: dict[str, pd.DataFrame]              # demand agent, from forecast()
+    projections: dict[str, pd.DataFrame]            # inventory agent, from project_inventory()
+
+    proposals: Annotated[list[AgentProposal], add]  # each agent adds its own; "add" = append, don't replace
+    result: CoordinatorResult                       # written by the coordinator at the end

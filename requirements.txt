@@ -14,10 +14,9 @@ neo4j>=5.20
 # P2 – forecast
 prophet>=1.1.5
 
-# P3 – agents (swap langchain-openai for your LLM's package)
+# P3 – agents (LLM: Claude, through the anthropic package)
 langgraph>=0.2
-langchain>=0.2
-langchain-openai>=0.1
+anthropic
 
 # P4 – dashboard
 streamlit>=1.35
