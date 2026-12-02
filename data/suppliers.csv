@@ -1,0 +1,17 @@
+Supplier,SupplierName,Product,NetPriceAmount,Currency,PlannedDeliveryDurationInDays,WeeklyCapacityQuantity,OnTimeDeliveryRate,IsMainSupplier
+SUP-100,Rheinkalk Rohstoffe GmbH,CEM-1001,4.28,EUR,21,9240,0.79,True
+SUP-200,Baltic Building Materials SIA,CEM-1001,4.79,EUR,14,2520,0.95,False
+SUP-200,Baltic Building Materials SIA,MRT-1002,5.21,EUR,21,5720,0.79,True
+SUP-300,Alpen Bauzulieferer AG,MRT-1002,5.84,EUR,14,1560,0.95,False
+SUP-300,Alpen Bauzulieferer AG,BRK-1003,179.18,EUR,35,682,0.71,True
+SUP-100,Rheinkalk Rohstoffe GmbH,BRK-1003,200.68,EUR,28,186,0.95,False
+SUP-100,Rheinkalk Rohstoffe GmbH,INS-1004,26.35,EUR,21,1980,0.71,True
+SUP-200,Baltic Building Materials SIA,INS-1004,29.51,EUR,14,540,0.95,False
+SUP-200,Baltic Building Materials SIA,RBR-1005,319.3,EUR,35,396,0.87,True
+SUP-300,Alpen Bauzulieferer AG,RBR-1005,357.62,EUR,28,108,0.95,False
+SUP-300,Alpen Bauzulieferer AG,PLS-1006,6.94,EUR,28,4180,0.82,True
+SUP-100,Rheinkalk Rohstoffe GmbH,PLS-1006,7.77,EUR,21,1140,0.95,False
+SUP-100,Rheinkalk Rohstoffe GmbH,ADH-1007,9.24,EUR,21,2860,0.86,True
+SUP-200,Baltic Building Materials SIA,ADH-1007,10.35,EUR,14,780,0.95,False
+SUP-200,Baltic Building Materials SIA,SCR-1008,4.84,EUR,21,3300,0.9,True
+SUP-300,Alpen Bauzulieferer AG,SCR-1008,5.42,EUR,14,900,0.95,False

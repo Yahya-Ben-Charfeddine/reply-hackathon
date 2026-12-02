@@ -1,0 +1,7 @@
+.env
+__pycache__/
+*.pyc
+sap_mock/purchase_requisitions.json
+.pytest_cache/
+
+.venv/
