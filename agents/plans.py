@@ -1,0 +1,66 @@
+"""Plan templates: fixed recipes that turn the agents' actions into complete plans. No AI here.
+
+Each template gets all proposed actions and returns the actions of its plan.
+An empty list means: this plan isn't possible for this question.
+"""
+
+from contracts.models import Action, ActionType, AgentProposal, PlanOption, Scenario
+from graph.data import network_tables
+from tools.interfaces import simulate
+
+
+def alternative_supplier(actions: list[Action]) -> list[Action]:
+    """Buy everything from the other supplier."""
+    return [a for a in actions if a.type == ActionType.SWITCH_SUPPLIER]
+
+
+def split_order(actions: list[Action]) -> list[Action]:
+    """Buy half from the other supplier and half from the main supplier."""
+    plan, was_split = [], False
+    for order in alternative_supplier(actions):
+        supplies = network_tables()["supplies"]
+        offers = supplies[supplies.Product == order.product].set_index("Supplier")
+        main = offers.index[offers.IsMainSupplier.astype(bool)][0]
+        half = order.quantity // 2
+
+        # Both halves must reach the minimum order quantity, otherwise keep the order in one piece
+        if half < offers.MOQ[main] or half < offers.MOQ[order.supplier]:
+            plan.append(order)
+            continue
+
+        was_split = True
+        rest = order.quantity - half
+        plan.append(order.model_copy(update={
+            "quantity": half, "cost_eur": round(half * float(offers.NetPriceAmount[order.supplier]), 2)}))
+        plan.append(order.model_copy(update={
+            "type": ActionType.PURCHASE, "supplier": main,
+            "quantity": rest, "cost_eur": round(rest * float(offers.NetPriceAmount[main]), 2)}))
+    return plan if was_split else []
+
+
+def pre_build(actions: list[Action]) -> list[Action]:
+    """Produce more in our own plant: earlier or with overtime."""
+    return [a for a in actions if a.type in (ActionType.PREBUILD, ActionType.PRODUCE_OVERTIME)]
+
+
+TEMPLATES = {
+    "Alternative supplier": alternative_supplier,
+    "Split order": split_order,
+    "Pre-build": pre_build,
+}
+
+
+def build_plans(scenario: Scenario, proposals: list[AgentProposal]) -> list[PlanOption]:
+    """Fill every template with the agents' actions and test each plan with simulate()."""
+    proposed = [action for proposal in proposals for action in proposal.actions]
+    plans = []
+    for name, template in TEMPLATES.items():
+        actions = template(proposed)
+        if actions:
+            plans.append(PlanOption(
+                name=name,
+                actions=actions,
+                kpis=simulate(scenario, actions, policy="coordinated"),
+                tradeoffs="[stub]",  # Friday: written by Claude
+            ))
+    return plans
