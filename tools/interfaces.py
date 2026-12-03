@@ -55,31 +55,37 @@ def bullwhip_ratio(product: str | None = None, last_weeks: int = 52) -> pd.DataF
 
 
 def safety_stock(product: str, service_level: float = 0.95) -> dict:
-    """Keys: SafetyStockQuantity, ReorderPoint, OrderUpToLevel."""
-    # PLACEHOLDER: use SS = z * sqrt(LT*sd_d^2 + d^2*sd_LT^2)
-    p = load_tables()["products"].set_index("Product").loc[product]
-    ss = int(p.SafetyStockQuantity)
-    return {"SafetyStockQuantity": ss, "ReorderPoint": ss * 3, "OrderUpToLevel": ss * 5}
+    """Keys: SafetyStockQuantity, ReorderPoint, OrderUpToLevel.
+
+    SS = z * sqrt(LT*sd_d^2 + d^2*sd_LT^2), lead time variability from supplier_deliveries.csv.
+    All inputs (z, d, sd_d, LT, sd_LT, ...): tools.inventory.safety_stock_details().
+    """
+    from tools.inventory import safety_stock_details
+    d = safety_stock_details(product, service_level)
+    return {k: d[k] for k in ("SafetyStockQuantity", "ReorderPoint", "OrderUpToLevel")}
 
 
 def project_inventory(product: str, forecast_df: pd.DataFrame,
                       actions: list[Action] | None = None) -> pd.DataFrame:
-    """Columns: WeekStart, Product, ProjectedStock, ShortageQuantity."""
-    # PLACEHOLDER
-    return forecast_df.assign(ProjectedStock=0, ShortageQuantity=0)[
-        ["WeekStart", "Product", "ProjectedStock", "ShortageQuantity"]]
+    """Columns: WeekStart, Product, ProjectedStock, ShortageQuantity.
+
+    Manufacturer stock: last stock + open purchase orders + actions - forecast demand.
+    How each action type adds stock: tools.inventory.action_arrival().
+    """
+    from tools.inventory import project_inventory_table
+    return project_inventory_table(product, forecast_df, actions)
 
 
 def simulate(scenario: Scenario, actions: list[Action] | None = None,
              policy: str = "baseline") -> Kpis:
     """policy = "baseline" (old naive ordering) | "coordinated" (our approach).
-    Returns KPIs over the scenario horizon. The ONLY source of KPI numbers."""
-    # PLACEHOLDER numbers so the dashboard can be built
-    if policy == "baseline":
-        return Kpis(service_level_pct=81.0, stockout_units=5200, avg_inventory_units=14100,
-                    inventory_cost_eur=48200, purchase_cost_eur=612000, bullwhip_ratio=8.7)
-    return Kpis(service_level_pct=96.0, stockout_units=700, avg_inventory_units=9800,
-                inventory_cost_eur=33500, purchase_cost_eur=640000, bullwhip_ratio=2.1)
+    Returns KPIs over the scenario horizon. The ONLY source of KPI numbers.
+
+    The digital twin: tools/simulation.py. Week-by-week traces per product:
+    tools.simulation.simulate_detail(). Any demand series: tools.simulation.simulate_series().
+    """
+    from tools.simulation import run
+    return run(scenario, actions, policy)
 
 
 # ---------- Person 1: SAP layer (agents call these, they hit the mock S/4HANA) ----------
