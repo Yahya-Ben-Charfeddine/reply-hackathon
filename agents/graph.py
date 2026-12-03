@@ -9,6 +9,12 @@ from agents.parser import parse_question
 from agents.stubs import demand_agent, inventory_agent, procurement_agent, production_agent
 from agents.state import State
 
+
+def first_step(state: State) -> str:
+    """An alert already brings its scenario, so only a question needs the parser."""
+    return "demand" if state.get("scenario") else "parser"
+
+
 builder = StateGraph(State)
 
 builder.add_node("parser", parse_question)
@@ -19,7 +25,7 @@ builder.add_node("production", production_agent)
 builder.add_node("plan_builder", plan_builder)
 builder.add_node("coordinator", coordinator)
 
-builder.add_edge(START, "parser")
+builder.add_conditional_edges(START, first_step, ["parser", "demand"])  # question or alert
 builder.add_edge("parser", "demand")
 builder.add_edge("demand", "inventory")
 builder.add_edge("inventory", "procurement")

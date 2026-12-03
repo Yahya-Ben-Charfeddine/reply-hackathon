@@ -15,7 +15,7 @@ The question can be in any language. Only use what the planner says; never inven
 Fields:
 - name: short English title for the scenario
 - products: product codes from the list below. Empty list = all products, also when no product is named.
-- demand_uplift_pct: demand change in percent. +30% is 30, a 10% drop is -10, no change is 0.
+- demand_uplift_pct: demand change in percent. +30% is 30, a 10% drop is -10, "doubles" is 100, no change is 0. If the planner gives no amount ("rises", "goes up a lot"), use 0. Never guess an amount.
 - uplift_weeks: how long the demand change lasts. 1 month = 4 weeks, 3 months = 12. If demand changes but no duration is given, use 12. If demand doesn't change, use 0.
 - delayed_supplier: supplier code from the list below, or null if no supplier is late.
 - supplier_delay_weeks: how late the supplier is. If a supplier is late but no duration is given, use 4.
@@ -68,7 +68,10 @@ def check(scenario: Scenario) -> None:
     if scenario.delayed_supplier and scenario.delayed_supplier not in set(tables["suppliers"].Supplier):
         raise QuestionError(f"Unknown supplier: {scenario.delayed_supplier}")
     if not scenario.demand_uplift_pct and not scenario.delayed_supplier:
-        raise QuestionError("Please ask about a demand change or a late supplier.")
+        raise QuestionError(
+            "Please say how much demand changes or which supplier is late, for example: "
+            "'What if cement demand rises 30%?' or 'What if SUP-100 is 4 weeks late?'"
+        )
 
 
 def parse_question(state: State) -> dict:
