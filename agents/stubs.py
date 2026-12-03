@@ -6,6 +6,7 @@ Every agent is a function that reads the state and returns only what it adds.
 
 from agents.state import State
 from contracts.models import Action, ActionType, AgentName, AgentProposal
+from graph.tools import alternative_suppliers
 from tools.interfaces import forecast, load_tables, project_inventory
 
 
@@ -39,13 +40,17 @@ def inventory_agent(state: State) -> dict:
 
 
 def procurement_agent(state: State) -> dict:
-    actions = [
-        Action(type=ActionType.SWITCH_SUPPLIER, product=p, week=table.WeekStart.iloc[1], quantity=2000, supplier="SUP-200")
-        for p, table in state["projections"].items()
-    ]
+    actions = []
+    for p, table in state["projections"].items():
+        offer = alternative_suppliers(p)[0]
+        quantity = 2 * offer["MOQ"]  # [stub] not calculated from the shortage yet
+        actions.append(Action(
+            type=ActionType.SWITCH_SUPPLIER, product=p, week=table.WeekStart.iloc[1], quantity=quantity,
+            supplier=offer["Supplier"], cost_eur=round(quantity * offer["NetPriceAmount"], 2),
+        ))
     proposal = AgentProposal(
         agent=AgentName.PROCUREMENT,
-        summary="[stub] Order 2,000 units from SUP-200 in week 2.",
+        summary="[stub] " + ", ".join(f"Order {a.quantity} of {a.product} from {a.supplier}" for a in actions),
         actions=actions,
         rationale="[stub]",
         confidence=0.5,

@@ -21,8 +21,10 @@ try:
 except QuestionError as error:
     sys.exit(str(error))
 
-print(f"\n{'Plan':20}{'Service':>9}{'Bullwhip':>10}")
-print(f"{'baseline':20}{result.baseline.service_level_pct:>8}%{result.baseline.bullwhip_ratio:>10}")
+print(f"\n{'Plan':22}{'Service':>9}{'Bullwhip':>10}")
+print(f"{'Baseline':22}{result.baseline.service_level_pct:>8}%{result.baseline.bullwhip_ratio:>10}")
 for option in result.options:
-    print(f"{option.name:20}{option.kpis.service_level_pct:>8}%{option.kpis.bullwhip_ratio:>10}")
+    print(f"{option.name:22}{option.kpis.service_level_pct:>8}%{option.kpis.bullwhip_ratio:>10}")
+    for a in option.actions:
+        print(f"    {a.week}  {a.type.value:16} {a.quantity:>6} x {a.product}  {a.supplier or 'own plant'}")
 print(f"\nRecommended: {result.recommended}\n{result.explanation}")
