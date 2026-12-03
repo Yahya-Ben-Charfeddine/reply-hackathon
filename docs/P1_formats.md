@@ -96,3 +96,27 @@ Simplifications (fine for the demo, know them for jury questions):
 - In real S/4 the description lives in A_ProductDescription; the mock puts it on A_Product for convenience.
 - Supplier IDs are "SUP-100" here; in S/4 they are up to 10 characters (e.g. "17300001").
 - Prices, lead times, capacity come from `/custom/supplier_info`; in S/4 that's the purchasing info record.
+
+## 6. Supplier risk signal: `tools/supplier_risk.py`
+
+Is a supplier's delivery getting worse? Uses only what was known in week `as_of`
+(arrived deliveries + overdue open orders), so the replay loop can call it week by week.
+
+`supplier_risk(as_of=None) -> list[dict]`, one row per supplier, HIGH first:
+```json
+{"Supplier": "SUP-100", "SupplierName": "Rheinkalk Rohstoffe GmbH", "AsOf": "2026-11-30",
+ "RecentDeliveries": 6, "OverdueOrders": 1, "RecentAvgDelayWeeks": 2.0, "NormalAvgDelayWeeks": 0.62,
+ "RecentLateShare": 1.0, "MaxRecentDelayWeeks": 3, "RiskLevel": "HIGH",
+ "Reason": "deliveries are getting later: 2.0 weeks late on average in the last 8 weeks (normally 0.6), 100% of them late"}
+```
+- Recent = last 8 weeks, normal = the 52 weeks before that.
+- HIGH: at least 0.75 weeks later than normal, at least 1 week late on average, at least half the deliveries late (needs 3+ recent deliveries).
+- MEDIUM: at least 0.4 weeks later than normal and 35% late.
+
+`supplier_alerts(as_of=None) -> list[Alert]`: one `Alert` per HIGH supplier, ready for `agents.trigger.run(alert)`.
+Scenario = that supplier late by its worst recent delay (min 2 weeks), for all products it is the main supplier of.
+
+In the generated data, Rheinkalk (SUP-100) slows down from orders of 10 Aug 2026 (+2 weeks each).
+Replayed week by week, the alert first fires on **2026-10-26** and stays on until today.
+(One earlier, genuine bad patch: SUP-200 in late Jan / early Feb 2025.)
+`python scripts/generate_data.py --no-disruption` creates the data without the slowdown.

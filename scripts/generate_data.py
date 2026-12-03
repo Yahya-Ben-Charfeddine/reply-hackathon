@@ -28,6 +28,10 @@ PLANT = "DE01"
 DIST_LEAD_WEEKS = 2           # manufacturer -> distributor shipping time
 Z = 1.65                      # ~95% service level in the naive policy
 
+# Demo story: from this week on, Rheinkalk (SUP-100) delivers 2 weeks later on every order.
+# No extra random draws, so every row before this date is identical to the data without it.
+DISRUPTION = {"supplier": "SUP-100", "from_week": "2026-08-10", "extra_delay_weeks": 2}
+
 PRODUCTS = [
     # Product, description, group, unit, base weekly demand, price EUR, lot size, season strength
     ("CEM-1001", "Cement CEM I 42.5 R, 25 kg bag", "CEMENT", "BAG", 4200, 6.90, 500, 0.55),
@@ -64,8 +68,8 @@ def round_up(qty: float, lot: int) -> int:
     return int(math.ceil(qty / lot) * lot)
 
 
-def build(seed: int) -> dict[str, pd.DataFrame]:
-    rng = np.random.default_rng(seed)
+def build(seed: int, disruption: dict | None = DISRUPTION) -> dict[str, pd.DataFrame]:
+    cut = pd.Timestamp(disruption["from_week"]) if disruption else None
     weeks = pd.date_range(START, periods=WEEKS, freq="W-MON")
 
     products_rows, supplier_rows = [], []
@@ -73,6 +77,8 @@ def build(seed: int) -> dict[str, pd.DataFrame]:
     po_counter = 4500000000  # SAP-like purchase order numbers
 
     for idx, (prod, desc, group, unit, base, price, lot, strength) in enumerate(PRODUCTS):
+        # One random stream per product: changing one product never shifts another one's data.
+        rng = np.random.default_rng([seed, idx])
         # ---- supplier master (one main + one alternative per product) ----
         main_sup = SUPPLIERS[idx % 3]
         alt_sup = SUPPLIERS[(idx + 1) % 3]
@@ -175,6 +181,8 @@ def build(seed: int) -> dict[str, pd.DataFrame]:
             if mfg_order > 0:
                 late = rng.random() > on_time
                 delay = int(rng.choice([1, 1, 2, 3])) if late else 0
+                if cut is not None and w >= cut and main_sup[0] == disruption["supplier"]:
+                    delay += disruption["extra_delay_weeks"]
                 arrival = t + sup_lt_weeks + delay
                 mfg_pipeline[arrival] = mfg_pipeline.get(arrival, 0.0) + mfg_order
                 po_counter += 1
@@ -222,12 +230,14 @@ def bullwhip_report(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--no-disruption", action="store_true",
+                    help="no supplier slowdown (all delays random, as before 3 Dec)")
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "data"))
     args = ap.parse_args()
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    tables = build(args.seed)
+    tables = build(args.seed, None if args.no_disruption else DISRUPTION)
     for name, df in tables.items():
         df.to_csv(out / f"{name}.csv", index=False)
         print(f"{name:20s} {len(df):6d} rows")
