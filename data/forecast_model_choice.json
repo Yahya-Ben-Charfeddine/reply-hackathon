@@ -1,0 +1,66 @@
+{
+  "ADH-1007": {
+    "model": "prophet_multiplicative",
+    "band_scale": 1.532,
+    "wape": 0.1105,
+    "bias": -0.0238,
+    "coverage_raw": 0.538,
+    "coverage_calibrated": 0.795
+  },
+  "BRK-1003": {
+    "model": "prophet_additive",
+    "band_scale": 0.919,
+    "wape": 0.0908,
+    "bias": 0.0208,
+    "coverage_raw": 0.833,
+    "coverage_calibrated": 0.795
+  },
+  "CEM-1001": {
+    "model": "prophet_multiplicative",
+    "band_scale": 1.371,
+    "wape": 0.1057,
+    "bias": 0.0027,
+    "coverage_raw": 0.615,
+    "coverage_calibrated": 0.795
+  },
+  "INS-1004": {
+    "model": "prophet_additive",
+    "band_scale": 1.412,
+    "wape": 0.1118,
+    "bias": -0.0192,
+    "coverage_raw": 0.615,
+    "coverage_calibrated": 0.795
+  },
+  "MRT-1002": {
+    "model": "prophet_additive",
+    "band_scale": 1.777,
+    "wape": 0.1233,
+    "bias": -0.0034,
+    "coverage_raw": 0.615,
+    "coverage_calibrated": 0.795
+  },
+  "PLS-1006": {
+    "model": "prophet_additive",
+    "band_scale": 1.277,
+    "wape": 0.1023,
+    "bias": -0.0145,
+    "coverage_raw": 0.654,
+    "coverage_calibrated": 0.795
+  },
+  "RBR-1005": {
+    "model": "prophet_multiplicative",
+    "band_scale": 1.144,
+    "wape": 0.0891,
+    "bias": 0.0094,
+    "coverage_raw": 0.744,
+    "coverage_calibrated": 0.795
+  },
+  "SCR-1008": {
+    "model": "prophet_multiplicative",
+    "band_scale": 1.536,
+    "wape": 0.1048,
+    "bias": -0.059,
+    "coverage_raw": 0.667,
+    "coverage_calibrated": 0.795
+  }
+}
