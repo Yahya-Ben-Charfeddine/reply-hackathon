@@ -9,9 +9,10 @@ from contracts.models import AgentProposal, CoordinatorResult, PlanOption, Scena
 
 
 class State(TypedDict, total=False):
-    question: str                                   # what the planner typed
+    question: str                                   # what the planner typed (not set for an alert)
+    alert_reason: str                               # what the system noticed (not set for a question)
     mode: Literal["isolated", "coordinated"]        # do the agents share information?
-    scenario: Scenario                              # written by the parser
+    scenario: Scenario                              # written by the parser, or given by the alert
 
     # Numbers one agent passes to the next, as {product: table}
     forecasts: dict[str, pd.DataFrame]              # demand agent, from forecast()

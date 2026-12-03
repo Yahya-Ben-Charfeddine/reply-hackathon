@@ -22,6 +22,12 @@ class Scenario(BaseModel):
     start_week: Optional[date] = None       # None = first week after history
 
 
+class Alert(BaseModel):
+    """Something the system noticed in the data. Starts the agents without a typed question."""
+    reason: str = Field(description="One sentence for the planner: what was noticed")
+    scenario: Scenario              # the values the agents should plan for
+
+
 # ---------- actions an agent can propose ----------
 
 class ActionType(str, Enum):
