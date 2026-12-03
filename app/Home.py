@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from ui.style import apply_style, chain_strip, hero, html, kpi_row, step_cards  # noqa: E402
+from ui.style import apply_style, chain_strip, hero, html, kpi_row, loading, step_cards  # noqa: E402
 
 apply_style("Home")  # must be the first Streamlit call
 
@@ -16,7 +16,7 @@ from data.fake_data import generate_data  # noqa: E402
 from tools.bullwhip import bullwhip_ratio  # noqa: E402
 
 
-@st.cache_data
+@st.cache_data(show_spinner=False)
 def load():
     df = generate_data()
     ratios = bullwhip_ratio(df)
@@ -28,7 +28,8 @@ def load():
     return level, step, demand, orders, df["product"].nunique(), df["week"].nunique()
 
 
-level, step, demand, orders, n_products, n_weeks = load()
+with loading("Loading the supply chain"):
+    level, step, demand, orders, n_products, n_weeks = load()
 manu = level["Manufacturer"]
 
 html("""

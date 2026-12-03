@@ -5,9 +5,13 @@ Use on every page, as the FIRST Streamlit call:
     apply_style("Overview")
 """
 
+import re
+from contextlib import contextmanager
 from pathlib import Path
 
 import streamlit as st
+
+from ui.warmup import start_loading_agents
 
 # --- Design tokens -----------------------------------------------------------------
 NAVY = "#14284b"
@@ -86,7 +90,16 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, select, textare
 .stApp {{ background: {BG}; }}
 .block-container {{ padding-top: 1.6rem; padding-bottom: 3rem; max-width: 1240px; }}
 header[data-testid="stHeader"] {{ background: transparent; }}
-[data-testid="stToolbar"], [data-testid="stDecoration"], #MainMenu, footer {{ display: none !important; }}
+/* Hide Streamlit's own buttons one by one: the toolbar also holds the button that reopens the sidebar */
+[data-testid="stToolbarActions"], [data-testid="stAppDeployButton"], [data-testid="stStatusWidget"],
+[data-testid="stHeaderLogoContainer"], [data-testid="stDecoration"], #MainMenu, footer {{ display: none !important; }}
+[data-testid="stSidebarCollapseButton"] {{ visibility: visible !important; }}
+[data-testid="stExpandSidebarButton"] {{
+    background: {NAVY} !important; border-radius: 10px !important; width: 38px; height: 38px;
+    display: grid; place-items: center; box-shadow: 0 4px 12px -4px rgba(20,40,75,.6);
+}}
+[data-testid="stExpandSidebarButton"]:hover {{ background: {NAVY_2} !important; }}
+[data-testid="stExpandSidebarButton"] * {{ color: #ffffff !important; }}
 h1 {{ font-weight: 800 !important; letter-spacing: -0.025em; color: {INK}; }}
 h2, h3, h4 {{ font-weight: 700 !important; letter-spacing: -0.01em; color: {INK}; }}
 
@@ -108,6 +121,26 @@ section[data-testid="stSidebar"] a[aria-current="page"] * {{ color: #ffffff !imp
     padding: 20px 22px; box-shadow: 0 1px 3px rgba(16,24,40,.05);
 }}
 
+/* Zoom buttons on the charts: always visible, big enough to click */
+.js-plotly-plot .modebar {{ opacity: 1 !important; }}
+.js-plotly-plot .modebar-group {{ display: flex !important; gap: 6px; background: transparent !important; padding: 0 !important; }}
+.js-plotly-plot .modebar-btn {{
+    display: grid !important; place-items: center; width: 32px; height: 32px; padding: 0 !important;
+    background: {NAVY_SOFT} !important; border-radius: 9px;
+}}
+.js-plotly-plot .modebar-btn:hover {{ background: #d3deef !important; }}
+.js-plotly-plot .modebar-btn svg {{ width: 16px; height: 16px; position: static !important; }}
+.js-plotly-plot .modebar-btn path {{ fill: {NAVY} !important; }}
+
+/* "Ask the agents": small button, bottom right on every page except Scenario */
+.st-key-ask_button {{ position: fixed; right: 28px; bottom: 24px; width: auto !important; z-index: 100; }}
+.st-key-ask_button a {{
+    background: {NAVY} !important; border-radius: 999px !important; padding: 12px 20px !important;
+    box-shadow: 0 12px 26px -10px rgba(20,40,75,.7); transition: transform .15s ease, background .15s ease;
+}}
+.st-key-ask_button a:hover {{ background: {NAVY_2} !important; transform: translateY(-2px); }}
+.st-key-ask_button a * {{ color: #ffffff !important; font-weight: 600; }}
+
 /* Inputs */
 .stButton > button {{ border-radius: 999px !important; }}
 .stButton > button[kind="primary"] {{ background: {NAVY}; border-color: {NAVY}; }}
@@ -115,6 +148,32 @@ section[data-testid="stSidebar"] a[aria-current="page"] * {{ color: #ffffff !imp
 
 /* ---------- Custom HTML blocks ---------- */
 .eyebrow {{ font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: {INK_2}; }}
+
+/* Loader in the center of the page, see loading(). It only appears after 0.15 s, so quick updates never flash */
+.loader-spot {{ height: 0; padding-left: 50%; }}
+.loader {{
+    position: fixed; top: 42vh; width: 240px; margin-left: -120px; z-index: 50; text-align: center;
+    font-size: 14px; font-weight: 600; color: {INK_2}; opacity: 0; animation: loader-in .2s .15s forwards;
+}}
+.loader .ic {{ width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 18px; background: {NAVY};
+               display: grid; place-items: center; box-shadow: 0 14px 28px -12px rgba(20,40,75,.6); }}
+.loader .ic path {{ stroke-dasharray: 30; animation: loader-wave 1.4s ease-in-out infinite; }}
+.loader .track {{ height: 6px; margin-top: 14px; border-radius: 3px; background: #dde3ee; overflow: hidden; }}
+.loader .track i {{ display: block; width: 40%; height: 100%; border-radius: 3px; background: {NAVY};
+                    animation: loader-bar 1.2s ease-in-out infinite; }}
+@keyframes loader-in {{ to {{ opacity: 1; }} }}
+@keyframes loader-wave {{ 0% {{ stroke-dashoffset: 30; }} 50% {{ stroke-dashoffset: 0; }} 100% {{ stroke-dashoffset: -30; }} }}
+@keyframes loader-bar {{ from {{ transform: translateX(-100%); }} to {{ transform: translateX(250%); }} }}
+
+/* Numbers that count up from 0when the page opens, see count_up() */
+@property --n {{ syntax: "<integer>"; inherits: false; initial-value: 0; }}
+@keyframes count-up {{ from {{ --n: 0; }} }}
+.count {{ --n: var(--to); animation: count-up .9s cubic-bezier(.2,.7,.2,1); font-weight: inherit !important;
+          font-variant-numeric: tabular-nums; counter-reset: whole var(--n); }}
+.count::after {{ content: counter(whole); }}
+.count.dec {{ counter-reset: whole round(down, var(--n) / 10, 1) tenth mod(var(--n), 10); }}
+.count.dec::after {{ content: counter(whole) "." counter(tenth); }}
+@media (prefers-reduced-motion: reduce) {{ .count {{ animation: none; }} }}
 
 /* Hero */
 .hero {{
@@ -189,11 +248,46 @@ def apply_style(page_title: str) -> None:
     if not logo.exists():
         logo.write_text(LOGO_SVG, encoding="utf-8")
     st.logo(str(logo))
+    start_loading_agents()  # in the background, so the Scenario page opens quickly
+    if page_title != "Scenario":
+        with st.container(key="ask_button"):  # a link, so the answer on the Scenario page is not lost
+            st.page_link("pages/3_Scenario.py", label="Ask the agents", icon=":material/forum:")
 
 
 def html(markup: str) -> None:
     """Render an HTML block. Lines are stripped so Markdown never treats them as code."""
     st.markdown("\n".join(line.strip() for line in markup.splitlines()), unsafe_allow_html=True)
+
+
+@contextmanager
+def loading(text: str = "Loading"):
+    """Show the loader in the center of the page while the code inside `with loading("..."):` runs.
+
+    Each text is shown once per visit: after that the data is cached, and the page must not jump.
+    """
+    spot = st.empty()
+    if st.session_state.get(f"loaded: {text}"):
+        yield
+        return
+    spot.markdown(
+        f'<div class="loader-spot"><div class="loader" role="status"><div class="ic">{icon("wave", 34, ACCENT)}</div>'
+        f'{text}<div class="track"><i></i></div></div></div>',
+        unsafe_allow_html=True,
+    )
+    try:
+        yield
+        st.session_state[f"loaded: {text}"] = True
+    finally:
+        spot.empty()
+
+
+def count_up(text: str) -> str:
+    """Make the first number in a text count up from 0: "×1.7", "104 weeks", "3"."""
+    def animated(match):
+        number = match.group()
+        kind = "count dec" if "." in number else "count"
+        return f'<b class="{kind}" role="img" aria-label="{number}" style="--to:{int(number.replace(".", ""))}"></b>'
+    return re.sub(r"\d+(\.\d)?", animated, text, count=1)
 
 
 # --- Building blocks ----------------------------------------------------------------------
@@ -226,7 +320,7 @@ def hero(value: float, text: str, demand, orders) -> None:
     <div class="hero">
       <div>
         <div class="tag">{icon("wave", 14)} The problem today</div>
-        <div class="value">{value:.1f}<span>×</span></div>
+        <div class="value">{count_up(f"{value:.1f}")}<span>×</span></div>
         <div class="text">{text}</div>
       </div>
       <div class="chart">
@@ -247,13 +341,14 @@ def kpi_row(items) -> None:
     for ic, tone, label, value, note in items:
         bg, fg = TONES[tone]
         cards += (f'<div class="kpi"><div class="ic" style="background:{bg}">{icon(ic, 22, fg)}</div>'
-                  f'<div><div class="label">{label}</div><div class="val">{value}</div>'
+                  f'<div><div class="label">{label}</div><div class="val">{count_up(value)}</div>'
                   f'<div class="note">{note}</div></div></div>')
     html(f'<div class="kpis">{cards}</div>')
 
 
-def chain_strip(level_ratios: dict, step_ratios: dict) -> None:
-    """The supply chain as 4 connected nodes. level_ratios: level -> avg ratio."""
+def chain_markup(level_ratios: dict, step_ratios: dict, animate: bool = False) -> str:
+    """HTML of the supply chain as 4 connected nodes. level_ratios: level -> avg ratio."""
+    number = count_up if animate else str
     levels = ["Customer", "Distributor", "Wholesaler", "Manufacturer"]
     icons = {"Customer": "customer", "Distributor": "distributor",
              "Wholesaler": "wholesaler", "Manufacturer": "manufacturer"}
@@ -266,14 +361,18 @@ def chain_strip(level_ratios: dict, step_ratios: dict) -> None:
         parts.append(
             f'<div class="node"><div class="top"><div class="ic" style="background:{color}22">'
             f'{icon(icons[lvl], 18, color)}</div>{lvl}</div>'
-            f'<div class="ratio" style="color:{color if lvl != "Customer" else INK}">{r:.1f}×</div>'
+            f'<div class="ratio" style="color:{color if lvl != "Customer" else INK}">{number(format(r, ".1f") + "×")}</div>'
             f'<div class="sub">{sub}</div>'
             f'<div class="bar"><b style="width:{min(r / top, 1) * 100:.0f}%;background:{color}"></b></div></div>'
         )
         if i < len(levels) - 1:
             nxt = levels[i + 1]
             parts.append(f'<div class="link"><small>×{step_ratios[nxt]:.1f}</small>{icon("arrow", 20)}</div>')
-    html(f'<div class="chain">{"".join(parts)}</div>')
+    return f'<div class="chain">{"".join(parts)}</div>'
+
+
+def chain_strip(level_ratios: dict, step_ratios: dict) -> None:
+    html(chain_markup(level_ratios, step_ratios, animate=True))
 
 
 def step_cards(steps) -> None:
@@ -305,4 +404,9 @@ def style_fig(fig, height: int):
     return fig
 
 
-PLOT_CONFIG = {"displayModeBar": False}
+# Drag on a chart to zoom in; these three buttons (top right) zoom in, zoom out and reset
+PLOT_CONFIG = {
+    "displayModeBar": True,
+    "displaylogo": False,
+    "modeBarButtons": [["zoomIn2d", "zoomOut2d", "resetScale2d"]],
+}
