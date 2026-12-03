@@ -1,22 +1,20 @@
 """Run the whole flow in the terminal.
 
 python run.py "What if demand rises 30%?"     start with a question
-python run.py --alert                         start with an example alert (no Claude call for the parser)
+python run.py --alert                         start with an alert found in the data (no Claude call for the parser)
 """
 
 import sys
 
 from agents.parser import QuestionError
 from agents.trigger import run
-from contracts.models import Alert, Scenario
-
-EXAMPLE_ALERT = Alert(
-    reason="[example] SUP-100 deliveries are getting later",
-    scenario=Scenario(name="SUP-100 delay", products=["CEM-1001"], delayed_supplier="SUP-100", supplier_delay_weeks=4),
-)
+from tools.supplier_risk import supplier_alerts
 
 if sys.argv[1:] == ["--alert"]:
-    trigger = EXAMPLE_ALERT
+    alerts = supplier_alerts()  # reads the deliveries in the CSV, worst supplier first
+    if not alerts:
+        sys.exit("No alert: all suppliers deliver as usual.")
+    trigger = alerts[0]
     print(f"ALERT: {trigger.reason}\nScenario: {trigger.scenario}\n")
 else:
     trigger = " ".join(sys.argv[1:]) or "What if cement demand rises 30% for 12 weeks and SUP-100 is 4 weeks late?"
