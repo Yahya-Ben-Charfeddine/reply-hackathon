@@ -6,6 +6,7 @@ Every agent is a function that reads the state and returns only what it adds.
 
 from agents.state import State
 from contracts.models import Action, ActionType, AgentName, AgentProposal
+from graph.tools import alternative_suppliers
 from tools.interfaces import forecast, load_tables, project_inventory
 
 
@@ -39,13 +40,18 @@ def inventory_agent(state: State) -> dict:
 
 
 def procurement_agent(state: State) -> dict:
-    actions = [
-        Action(type=ActionType.SWITCH_SUPPLIER, product=p, week=table.WeekStart.iloc[1], quantity=2000, supplier="SUP-200")
-        for p, table in state["projections"].items()
-    ]
+    missing = state.get("missing_units", {})  # empty in round 1
+    actions = []
+    for p, table in state["projections"].items():
+        offer = alternative_suppliers(p)[0]
+        quantity = 2 * offer["MOQ"] + missing.get(p, 0)  # [stub] 2 * MOQ should be the real shortage
+        actions.append(Action(
+            type=ActionType.SWITCH_SUPPLIER, product=p, week=table.WeekStart.iloc[1], quantity=quantity,
+            supplier=offer["Supplier"], cost_eur=round(quantity * offer["NetPriceAmount"], 2),
+        ))
     proposal = AgentProposal(
         agent=AgentName.PROCUREMENT,
-        summary="[stub] Order 2,000 units from SUP-200 in week 2.",
+        summary="[stub] " + ", ".join(f"Order {a.quantity} of {a.product} from {a.supplier}" for a in actions),
         actions=actions,
         rationale="[stub]",
         confidence=0.5,
@@ -54,13 +60,15 @@ def procurement_agent(state: State) -> dict:
 
 
 def production_agent(state: State) -> dict:
+    missing = state.get("missing_units", {})  # empty in round 1
     actions = [
-        Action(type=ActionType.PREBUILD, product=p, week=table.WeekStart.iloc[0], quantity=1000)
+        Action(type=ActionType.PREBUILD, product=p, week=table.WeekStart.iloc[0],
+               quantity=1000 + missing.get(p, 0))
         for p, table in state["projections"].items()
     ]
     proposal = AgentProposal(
         agent=AgentName.PRODUCTION,
-        summary="[stub] Pre-build 1,000 units in week 1.",
+        summary="[stub] " + ", ".join(f"Pre-build {a.quantity} of {a.product}" for a in actions),
         actions=actions,
         rationale="[stub]",
         confidence=0.5,

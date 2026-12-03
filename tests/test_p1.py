@@ -5,7 +5,7 @@ from datetime import date
 from fastapi.testclient import TestClient
 
 from contracts.models import Action, ActionType
-from graph.tools import alternative_suppliers, graph_snapshot, impact_of_delay
+from graph.tools import STATUS_VALUES, alternative_suppliers, graph_snapshot, impact_of_delay
 from sap_mock.client import SapClient
 from sap_mock.server import ODATA, app
 
@@ -72,3 +72,14 @@ def test_graph_snapshot_marks_delayed_supplier():
     g = graph_snapshot("SUP-100")
     assert any(n["status"] == "delayed" for n in g["nodes"])
     assert any(e["type"] == "SUPPLIES" for e in g["edges"])
+
+
+def test_shortage_start_week_and_status_values():
+    out = impact_of_delay("SUP-100", delay_weeks=4)
+    high = [a for a in out["affected"] if a["ShortageRisk"] == "HIGH"]
+    assert high and all(a["ShortageStartWeek"] for a in high)
+    assert all(a["ShortageStartWeek"] is None for a in out["affected"] if a["ExpectedShortageQuantity"] == 0)
+    g = graph_snapshot("SUP-100")
+    assert {n["status"] for n in g["nodes"]} <= set(STATUS_VALUES)
+    alt = [e for e in g["edges"] if e["type"] == "SUPPLIES" and not e["is_main"]]
+    assert len(alt) == 8, "one alternative supplier per product"
