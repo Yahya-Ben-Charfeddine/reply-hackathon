@@ -3,7 +3,7 @@
 Usage in a page:
     import streamlit.components.v1 as components
     from ui.explorer import explorer_html
-    components.html(explorer_html(df, product_names), height=EXPLORER_HEIGHT)
+    components.html(explorer_html([df], product_names), height=EXPLORER_HEIGHT)
 
 All interaction (level, product, range, hover) runs in the browser: no Streamlit reruns.
 """
@@ -15,17 +15,25 @@ LEVELS = ["Customer", "Distributor", "Wholesaler", "Manufacturer"]
 START_DATE = "2025-01-06"  # first Monday of the synthetic history (labels only)
 
 
-def explorer_html(df, product_names: dict, default_product=None, default_level="Manufacturer") -> str:
-    """df has columns week, product, level, quantity."""
-    data = {}
-    for product, part in df.groupby("product"):
-        data[product] = {
-            level: part[part["level"] == level].sort_values("week")["quantity"].astype(float).tolist()
+def _series(df) -> dict:
+    """product -> level -> weekly quantities"""
+    return {
+        product: {
+            level: part[part["level"] == level].sort_values("week")["quantity"].astype(int).tolist()
             for level in LEVELS
         }
-    products = sorted(data)
+        for product, part in df.groupby("product")
+    }
+
+
+def explorer_html(dfs: list, product_names: dict, start=0, default_product=None, default_level="Manufacturer") -> str:
+    """dfs: one DataFrame (week, product, level, quantity) per position of the live slider.
+    `start` is shown first; ui/live_slider.py sends a message when the slider moves."""
+    data = [_series(df) for df in dfs]
+    products = sorted(data[start])
     payload = {
         "data": data,
+        "position": start,
         "products": products,
         "names": {p: product_names.get(p, p) for p in products},
         "product": default_product or products[0],
@@ -97,7 +105,7 @@ svg { display:block; width:100%; overflow:visible; }
 <script>
 const P = __PAYLOAD__;
 const RANGES = [["3M",13],["6M",26],["1Y",52],["2Y",104]];
-let state = { product:P.product, level:P.level, range:104 };
+let state = { product:P.product, level:P.level, range:104, position:P.position };
 const $ = id => document.getElementById(id);
 const fmt = v => Math.round(v).toLocaleString("en-US");
 const start = new Date(P.start + "T00:00:00");
@@ -120,7 +128,7 @@ function render() {
         state.level, k => { state.level = k; render(); });
   pills($("ranges"), RANGES.map(([t,n]) => [n, t]), state.range, k => { state.range = k; render(); });
 
-  const all = P.data[state.product];
+  const all = P.data[state.position][state.product];
   const n = all.Customer.length, from = Math.max(0, n - state.range);
   const orders = all[state.level].slice(from), demand = all.Customer.slice(from);
   const isCust = state.level === "Customer";
@@ -226,5 +234,10 @@ function stats(orders, demand, from, swing, isCust) {
 
 render();
 window.addEventListener("resize", render);
+// The live slider moved: same view, other numbers
+window.addEventListener("message", e => {
+  const i = e.data && e.data.panicPosition;
+  if (Number.isInteger(i) && P.data[i] && i !== state.position) { state.position = i; render(); }
+});
 </script></body></html>
 """

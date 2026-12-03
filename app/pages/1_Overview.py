@@ -11,7 +11,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from ui.style import (  # noqa: E402
-    INK, INK_2, PLOT_CONFIG, PRODUCT_COLORS, apply_style, chain_strip, html, style_fig,
+    INK, INK_2, PLOT_CONFIG, PRODUCT_COLORS, apply_style, chain_markup, html, loading, style_fig,
 )
 
 apply_style("Overview")  # must be the first Streamlit call
@@ -19,11 +19,11 @@ apply_style("Overview")  # must be the first Streamlit call
 from data.fake_data import PANIC, PRODUCT_NAMES, generate_data  # noqa: E402
 from tools.bullwhip import LEVEL_ORDER, bullwhip_ratio  # noqa: E402
 from ui.explorer import EXPLORER_HEIGHT, explorer_html  # noqa: E402
+from ui.live_slider import live_slider  # noqa: E402
 
-
-@st.cache_data
-def load_data(panic):
-    return generate_data(panic=panic)
+# Every slider position: 0.00, 0.05, ... 1.50
+PANIC_VALUES = [round(i * 0.05, 2) for i in range(31)]
+START = PANIC_VALUES.index(PANIC)
 
 
 def insight(ratios):
@@ -31,7 +31,7 @@ def insight(ratios):
     worst = ratios.loc[ratios["ratio"].idxmax()]
     if worst["ratio"] < 1.05:
         return (
-            "**No over-reaction:** every level orders exactly what it receives, "
+            "<b>No over-reaction:</b> every level orders exactly what it receives, "
             "so orders swing no more than real demand (1.0×). This is the goal of coordinated planning."
         )
     upstream = ratios[ratios["level"] != "Customer"]
@@ -39,10 +39,37 @@ def insight(ratios):
     below = LEVEL_ORDER[LEVEL_ORDER.index(str(step["level"])) - 1]
     name = PRODUCT_NAMES.get(worst["product"], worst["product"])
     return (
-        f"**{name} orders at the {str(worst['level']).lower()} swing {worst['ratio']:.1f}× more "
-        f"than what customers actually buy.** The biggest jump happens between "
+        f"<b>{name} orders at the {str(worst['level']).lower()} swing {worst['ratio']:.1f}× more "
+        f"than what customers actually buy.</b> The biggest jump happens between "
         f"{below.lower()} and {str(step['level']).lower()} ({step['step_ratio']:.1f}×)."
     )
+
+
+def chain_numbers(ratios):
+    """Average over the products: level -> ratio, level -> jump vs. the level below."""
+    by_level = ratios.groupby("level", observed=True)
+    return by_level["ratio"].mean().to_dict(), by_level["step_ratio"].mean().to_dict()
+
+
+@st.cache_data(show_spinner=False)
+def load_all():
+    """Calculate every slider position once, so the page can follow the mouse."""
+    dfs = [generate_data(panic=p) for p in PANIC_VALUES]
+    all_ratios = [bullwhip_ratio(df) for df in dfs]
+    positions = []
+    for panic, ratios in zip(PANIC_VALUES, all_ratios):
+        level, step = chain_numbers(ratios)
+        top = max(level.values())
+        positions.append({
+            "label": f"{panic:.2f}",
+            "insight": insight(ratios),
+            "ratios": [f"{level[name]:.1f}×" for name in LEVEL_ORDER],
+            "bars": [f"{level[name] / top * 100:.0f}%" for name in LEVEL_ORDER],
+            "jumps": [f"×{step[name]:.1f}" for name in LEVEL_ORDER[1:]],
+        })
+    chain = chain_markup(*chain_numbers(all_ratios[START]))
+    explorer = explorer_html(dfs, PRODUCT_NAMES, START, default_product="CEM-1001", default_level="Manufacturer")
+    return all_ratios, positions, chain, explorer
 
 
 # --- Header ------------------------------------------------------------------------------
@@ -50,26 +77,12 @@ html('<div class="eyebrow">Step 2 · Find the bullwhip</div>')
 st.title("Overview")
 st.caption("Where does the bullwhip effect build up? Data: synthetic (fake_data.py) until the real dataset arrives.")
 
-# --- What if: the panic slider -------------------------------------------------------------
-with st.container(key="card_slider"):
-    panic = st.slider(
-        "How strongly does each level over-react to a surprise?",
-        min_value=0.0, max_value=1.5, value=PANIC, step=0.1,
-        help="0 = every level orders exactly what it receives. 0.6 = today's naive ordering. "
-             "1.5 = strong panic ordering. Everything on this page updates live.",
-    )
-
-df = load_data(panic)
-ratios = bullwhip_ratio(df)
-products = sorted(df["product"].unique())
+# --- What if: the panic slider, the insight and the chain (live while dragging) -------------
+with loading("Calculating the bullwhip"):
+    all_ratios, positions, chain, explorer = load_all()
+ratios = all_ratios[live_slider(positions, chain, START)]
+products = sorted(ratios["product"].unique())
 color_of = {p: PRODUCT_COLORS[i % len(PRODUCT_COLORS)] for i, p in enumerate(products)}
-
-st.info(insight(ratios))
-
-# --- The chain, live: reacts to the slider ----------------------------------------------
-level_avg = ratios.groupby("level", observed=True)["ratio"].mean().to_dict()
-step_avg = ratios.groupby("level", observed=True)["step_ratio"].mean().to_dict()
-chain_strip(level_avg, step_avg)
 
 # --- Chart 1: the swing grows along the chain ---------------------------------------------
 # Label positions at the end of the lines, nudged apart so they never overlap
@@ -113,17 +126,14 @@ with st.container(key="card_chain"):
     style_fig(fig, 380)
     fig.update_xaxes(categoryorder="array", categoryarray=LEVEL_ORDER, range=[-0.3, 3.9])
     fig.update_yaxes(title="Bullwhip ratio (×)", rangemode="tozero")
-    st.plotly_chart(fig, width="stretch", config=PLOT_CONFIG)
+    st.plotly_chart(fig, width="stretch", config=PLOT_CONFIG, key="bullwhip_chart")
 
 st.write("")
 
 # --- Chart 2: the orders explorer (stock-app style, interactive in the browser) -----------
 st.markdown("#### Explore the orders at each level")
 st.caption("Pick a level, product and time range. Hover the chart for weekly values.")
-components.html(
-    explorer_html(df, PRODUCT_NAMES, default_product="CEM-1001", default_level="Manufacturer"),
-    height=EXPLORER_HEIGHT,
-)
+components.html(explorer, height=EXPLORER_HEIGHT)
 
 # --- Table view -----------------------------------------------------------------------------------
 with st.expander("Show the numbers"):
