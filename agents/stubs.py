@@ -40,10 +40,11 @@ def inventory_agent(state: State) -> dict:
 
 
 def procurement_agent(state: State) -> dict:
+    missing = state.get("missing_units", {})  # empty in round 1
     actions = []
     for p, table in state["projections"].items():
         offer = alternative_suppliers(p)[0]
-        quantity = 2 * offer["MOQ"]  # [stub] not calculated from the shortage yet
+        quantity = 2 * offer["MOQ"] + missing.get(p, 0)  # [stub] 2 * MOQ should be the real shortage
         actions.append(Action(
             type=ActionType.SWITCH_SUPPLIER, product=p, week=table.WeekStart.iloc[1], quantity=quantity,
             supplier=offer["Supplier"], cost_eur=round(quantity * offer["NetPriceAmount"], 2),
@@ -59,13 +60,15 @@ def procurement_agent(state: State) -> dict:
 
 
 def production_agent(state: State) -> dict:
+    missing = state.get("missing_units", {})  # empty in round 1
     actions = [
-        Action(type=ActionType.PREBUILD, product=p, week=table.WeekStart.iloc[0], quantity=1000)
+        Action(type=ActionType.PREBUILD, product=p, week=table.WeekStart.iloc[0],
+               quantity=1000 + missing.get(p, 0))
         for p, table in state["projections"].items()
     ]
     proposal = AgentProposal(
         agent=AgentName.PRODUCTION,
-        summary="[stub] Pre-build 1,000 units in week 1.",
+        summary="[stub] " + ", ".join(f"Pre-build {a.quantity} of {a.product}" for a in actions),
         actions=actions,
         rationale="[stub]",
         confidence=0.5,

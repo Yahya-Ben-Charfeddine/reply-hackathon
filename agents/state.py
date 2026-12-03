@@ -5,7 +5,7 @@ from typing import Annotated, Literal, TypedDict
 
 import pandas as pd
 
-from contracts.models import AgentProposal, CoordinatorResult, Scenario
+from contracts.models import AgentProposal, CoordinatorResult, PlanOption, Scenario
 
 
 class State(TypedDict, total=False):
@@ -18,4 +18,9 @@ class State(TypedDict, total=False):
     projections: dict[str, pd.DataFrame]            # inventory agent, from project_inventory()
 
     proposals: Annotated[list[AgentProposal], add]  # each agent adds its own; "add" = append, don't replace
+    # Written by the plan builder
+    round: int                                      # 1 or 2
+    options: list[PlanOption]                       # the tested plans
+    missing_units: dict[str, int]                   # {product: units still missing}, empty = no further round
+
     result: CoordinatorResult                       # written by the coordinator at the end
