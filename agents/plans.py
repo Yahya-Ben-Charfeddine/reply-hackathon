@@ -43,18 +43,25 @@ def pre_build(actions: list[Action]) -> list[Action]:
     return [a for a in actions if a.type in (ActionType.PREBUILD, ActionType.PRODUCE_OVERTIME)]
 
 
+def supplier_and_pre_build(actions: list[Action]) -> list[Action]:
+    """Use both sources together."""
+    orders, production = alternative_supplier(actions), pre_build(actions)
+    return orders + production if orders and production else []
+
+
 TEMPLATES = {
     "Alternative supplier": alternative_supplier,
     "Split order": split_order,
     "Pre-build": pre_build,
 }
+ROUND_2_TEMPLATES = {"Supplier + pre-build": supplier_and_pre_build}  # only if no plan was good enough
 
 
-def build_plans(scenario: Scenario, proposals: list[AgentProposal]) -> list[PlanOption]:
+def build_plans(scenario: Scenario, proposals: list[AgentProposal], templates: dict = TEMPLATES) -> list[PlanOption]:
     """Fill every template with the agents' actions and test each plan with simulate()."""
     proposed = [action for proposal in proposals for action in proposal.actions]
     plans = []
-    for name, template in TEMPLATES.items():
+    for name, template in templates.items():
         actions = template(proposed)
         if actions:
             plans.append(PlanOption(

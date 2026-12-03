@@ -41,6 +41,13 @@ Replace everything marked `[stub]` with results from your tools:
 
 Keep the function name and the `return` line as they are.
 
+**Procurement and Production run a second time** if no plan delivers 95% of the demand on time. Add the units that are still missing to your quantity, otherwise round 2 changes nothing:
+
+```python
+missing = state.get("missing_units", {})           # empty in round 1, e.g. {"CEM-1001": 700} in round 2
+quantity = shortage + missing.get(product, 0)
+```
+
 ## Step 4: Test it alone
 
 Put this at the end of your file and change `inventory_agent` to your function:

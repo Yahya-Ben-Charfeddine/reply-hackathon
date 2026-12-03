@@ -16,6 +16,9 @@ try:
                 print(f"Scenario: {output['scenario']}\n")
             for proposal in output.get("proposals", []):
                 print(f"{proposal.agent.value:12} {proposal.summary}")
+            if output.get("missing_units"):
+                best = max(option.kpis.service_level_pct for option in output["options"])
+                print(f"\nBest plan reaches only {best}%. Still missing: {output['missing_units']}. Round 2:\n")
             if "result" in output:
                 result = output["result"]
 except QuestionError as error:
