@@ -24,6 +24,12 @@ except ImportError:
 from graph.data import network_tables
 
 
+# Every status a node can have in graph_snapshot(), with the agreed colour.
+STATUS_VALUES = ["delayed", "HIGH", "MEDIUM", "LOW", "ok"]
+STATUS_COLORS = {"delayed": "#d62728", "HIGH": "#d62728", "MEDIUM": "#ff7f0e",
+                 "LOW": "#8c8c8c", "ok": "#8c8c8c"}
+
+
 def _mode() -> str:
     return os.getenv("GRAPH_MODE", "local")
 
@@ -48,19 +54,20 @@ def _supplied_by(supplier_id: str) -> pd.DataFrame:
             OPTIONAL MATCH (alt:Supplier)-[:SUPPLIES]->(m) WHERE alt.id <> $sid
             RETURN m.id AS Product, m.description AS ProductDescription, s.name AS SupplierName,
                    e.is_main AS IsMainSupplier, e.lead_time_weeks AS LeadTimeWeeks,
-                   st.stock AS StockQuantity, st.backlog AS BacklogQuantity,
+                   st.stock AS StockQuantity, st.backlog AS BacklogQuantity, st.week AS StockWeek,
                    m.avg_weekly_orders AS AvgWeeklyOrders, count(alt) AS AlternativeCount""",
                            sid=supplier_id)
     t = network_tables()
     sup, mat, stock = t["supplies"], t["materials"], t["stock"]
     mine = sup[sup.Supplier == supplier_id]
     alt_count = (sup[sup.Supplier != supplier_id].groupby("Product").size().rename("AlternativeCount"))
-    mstock = stock[stock.Level == "MANUFACTURER"].set_index("Product")[["StockQuantity", "BacklogQuantity"]]
+    mstock = (stock[stock.Level == "MANUFACTURER"].rename(columns={"WeekStart": "StockWeek"})
+              .set_index("Product")[["StockQuantity", "BacklogQuantity", "StockWeek"]])
     return (mine.set_index("Product")
             .join(mat.set_index("Product")[["ProductDescription", "AvgWeeklyOrders"]])
             .join(mstock).join(alt_count).fillna({"AlternativeCount": 0}).reset_index()
             [["Product", "ProductDescription", "SupplierName", "IsMainSupplier", "LeadTimeWeeks",
-              "StockQuantity", "BacklogQuantity", "AvgWeeklyOrders", "AlternativeCount"]])
+              "StockQuantity", "BacklogQuantity", "StockWeek", "AvgWeeklyOrders", "AlternativeCount"]])
 
 
 def _suppliers_of(material_id: str) -> pd.DataFrame:
@@ -92,11 +99,15 @@ def impact_of_delay(supplier_id: str, delay_weeks: int = 4) -> dict:
         gap_weeks = int(r.LeadTimeWeeks) + delay_weeks
         shortage = max(0, math.ceil(weekly * gap_weeks - max(stock, 0)))
         risk = "HIGH" if cover < gap_weeks else "MEDIUM" if cover < gap_weeks + 2 else "LOW"
+        # first week without enough stock (None = the stock lasts until the delayed delivery arrives)
+        start = None
+        if shortage > 0:
+            start = (pd.Timestamp(str(r.StockWeek)) + pd.Timedelta(weeks=int(math.floor(cover)))).date().isoformat()
         affected.append({
             "Product": r.Product, "ProductDescription": r.ProductDescription, "Level": "MANUFACTURER",
             "StockQuantity": int(max(stock, 0)), "AvgWeeklyOrders": int(weekly),
             "WeeksOfCover": round(cover, 1), "LeadTimeWeeks": int(r.LeadTimeWeeks),
-            "ExpectedShortageQuantity": shortage, "ShortageRisk": risk,
+            "ExpectedShortageQuantity": shortage, "ShortageStartWeek": start, "ShortageRisk": risk,
             "AlternativeCount": int(r.AlternativeCount),
         })
     order = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
@@ -146,7 +157,9 @@ def graph_snapshot(delayed_supplier: str | None = None, delay_weeks: int = 4) ->
         nodes.append({"id": lvl, "label": lvl.title(), "type": "Level", "status": "ok"})
     for e in t["supplies"].itertuples():
         edges.append({"source": e.Supplier, "target": e.Product, "type": "SUPPLIES",
-                      "is_main": bool(e.IsMainSupplier), "lead_time_weeks": int(e.LeadTimeWeeks)})
+                      "is_main": bool(e.IsMainSupplier), "lead_time_weeks": int(e.LeadTimeWeeks),
+                      "price": float(e.NetPriceAmount), "status": "delayed"
+                      if e.Supplier == delayed_supplier and bool(e.IsMainSupplier) else "ok"})
     for st in t["stock"].itertuples():
         edges.append({"source": st.Product, "target": st.Level, "type": "STOCKED_AT",
                       "stock": int(st.StockQuantity)})

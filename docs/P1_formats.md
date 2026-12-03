@@ -15,12 +15,13 @@ If something must change, change it here first, then in code.
     {"Product": "ADH-1007", "ProductDescription": "Tile adhesive C2TE, 25 kg bag", "Level": "MANUFACTURER",
      "StockQuantity": 2539, "AvgWeeklyOrders": 1175, "WeeksOfCover": 2.2,
      "LeadTimeWeeks": 3, "ExpectedShortageQuantity": 5686,
-     "ShortageRisk": "HIGH", "AlternativeCount": 1}
+     "ShortageStartWeek": "2026-12-14", "ShortageRisk": "HIGH", "AlternativeCount": 1}
   ]
 }
 ```
 - Only products where this supplier is the MAIN supplier.
 - `ShortageRisk`: HIGH if cover < lead time + delay, MEDIUM if within 2 extra weeks, else LOW.
+- `ShortageStartWeek`: Monday of the first week without enough stock; `null` when the stock lasts until the delayed delivery arrives.
 - Sorted HIGH first, then biggest shortage.
 
 ## 2. `alternative_suppliers(material_id, exclude=None) -> list[dict]`
@@ -38,10 +39,23 @@ Sorted by lead time, then price. Empty list = no alternative.
 {"nodes": [{"id": "SUP-100", "label": "Rheinkalk Rohstoffe GmbH", "type": "Supplier", "status": "delayed"},
            {"id": "ADH-1007", "label": "Tile adhesive ...", "type": "Material", "status": "HIGH"},
            {"id": "MANUFACTURER", "label": "Manufacturer", "type": "Level", "status": "ok"}],
- "edges": [{"source": "SUP-100", "target": "ADH-1007", "type": "SUPPLIES", "is_main": true, "lead_time_weeks": 3},
+ "edges": [{"source": "SUP-100", "target": "ADH-1007", "type": "SUPPLIES", "is_main": true, "lead_time_weeks": 3, "price": 9.24, "status": "delayed"},
+           {"source": "SUP-200", "target": "ADH-1007", "type": "SUPPLIES", "is_main": false, "lead_time_weeks": 2, "price": 10.35, "status": "ok"},
            {"source": "ADH-1007", "target": "MANUFACTURER", "type": "STOCKED_AT", "stock": 2539}]}
 ```
-Colours suggestion: delayed / HIGH = red, MEDIUM = orange, LOW / ok = grey. Main supplier edge solid, alternative dashed.
+Every product has one main supplier edge (`is_main: true`) and one alternative (`is_main: false`).
+
+Status values (also in code: `graph.tools.STATUS_VALUES` and `STATUS_COLORS`):
+
+| status | on | meaning | colour |
+|---|---|---|---|
+| `delayed` | supplier node, main edge | this supplier is late in the scenario | red `#d62728` |
+| `HIGH` | material | runs out before the delayed delivery arrives | red `#d62728` |
+| `MEDIUM` | material | less than 2 weeks of safety left | orange `#ff7f0e` |
+| `LOW` | material | enough stock | grey `#8c8c8c` |
+| `ok` | anything else | not affected | grey `#8c8c8c` |
+
+Main supplier edge solid, alternative edge dashed.
 
 ## 4. Approve → SAP: `get_client().create_purchase_requisition(actions) -> dict`
 
