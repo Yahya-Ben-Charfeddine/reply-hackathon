@@ -6,7 +6,8 @@ from agents.checker import next_step, plan_builder
 from agents.coordinator import coordinator
 from agents.parser import parse_question
 # When a real agent is ready, import it here instead of its stub.
-from agents.stubs import demand_agent, inventory_agent, procurement_agent, production_agent
+from agents.demand import demand_agent
+from agents.stubs import inventory_agent, procurement_agent, production_agent
 from agents.state import State
 
 
