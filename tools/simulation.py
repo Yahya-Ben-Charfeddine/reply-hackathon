@@ -89,13 +89,15 @@ def seasonal_expectation(product: str, weeks) -> list[float]:
 # ---------- the chain, week by week ---------------------------------------------------------------------
 
 def simulate_series(demand, product: str, policy: str = "baseline", *,
-                    warmup=None, delay_weeks: int = 0, actions: list[Action] | None = None,
+                    warmup=None, delay_weeks: int = 0, alt_delay_weeks: int = 0,
+                    actions: list[Action] | None = None,
                     start_week=None, expected=None) -> pd.DataFrame:
     """Replay the chain on ANY weekly demand series. Returns one row per simulated week.
 
     demand       list / Series of weekly customer demand (the weeks that are scored)
     warmup       real demand before that (not scored); default: last WARMUP_WEEKS of history
     delay_weeks  extra weeks the main supplier needs for orders placed in the first DELAY_WINDOW weeks
+    alt_delay_weeks  the same for the alternative supplier (when that one is the late supplier)
     actions      plan actions (from agents); their `week` is matched against start_week
     expected     optional shared seasonal forecast for warmup + demand weeks (+ a few weeks after).
                  Coordinated mode then scales it by how real demand compares to it lately.
@@ -121,11 +123,13 @@ def simulate_series(demand, product: str, policy: str = "baseline", *,
         if a.product != product or start is None or a.type == ActionType.HOLD or a.quantity <= 0:
             continue
         t0 = n_warm + int(round((pd.Timestamp(a.week) - start).days / 7))
+        in_delay = 0 <= t0 - n_warm < DELAY_WINDOW
         if a.type == ActionType.PURCHASE:
-            arrive = t0 + lt + (delay_weeks if 0 <= t0 - n_warm < DELAY_WINDOW else 0)
+            arrive = t0 + lt + (delay_weeks if in_delay else 0)
             price = pp["main_price"]
         elif a.type == ActionType.SWITCH_SUPPLIER:
-            arrive, price = t0 + (pp["alt_lt_weeks"] or lt), pp["alt_price"] or pp["main_price"]
+            arrive = t0 + (pp["alt_lt_weeks"] or lt) + (alt_delay_weeks if in_delay else 0)
+            price = pp["alt_price"] or pp["main_price"]
         elif a.type == ActionType.EXPEDITE:
             arrive, price = t0 + EXPEDITE_WEEKS, pp["main_price"] * 1.15
         else:  # PRODUCE_OVERTIME, PREBUILD: in stock the same week, costs the material and the extra work
@@ -204,7 +208,7 @@ def simulate_series(demand, product: str, policy: str = "baseline", *,
         # 5) manufacturer orders from the supplier
         eff_lt = lt + (delay_weeks if delayed_now else 0)
         inv_pos_m = mfg_stock + sum(v for k, v in mfg_pipeline.items() if k > t) \
-            + sum(v for k, v in action_supply.items() if k > t) - mfg_backlog
+            + sum(v for k, v in action_supply.items() if t < k <= t + eff_lt) - mfg_backlog  # later ones don't help yet
         if policy == "baseline":
             hist_m = dist_orders_hist[-4:]
             fc_m = float(np.mean(hist_m))
@@ -283,6 +287,12 @@ def _delay_for(product: str, scenario: Scenario) -> int:
     return scenario.supplier_delay_weeks if scenario.delayed_supplier in (None, main) else 0
 
 
+def _alt_delay_for(product: str, scenario: Scenario) -> int:
+    """The late supplier can also be the alternative supplier of a product."""
+    late = scenario.delayed_supplier
+    return scenario.supplier_delay_weeks if late and late == product_params(product)["alt_supplier"] else 0
+
+
 def simulate_detail(scenario: Scenario, actions: list[Action] | None = None,
                     policy: str = "baseline", horizon: int = DEFAULT_HORIZON) -> tuple[Kpis, dict]:
     """KPIs plus the week-by-week traces per product (for the dashboard and live mode)."""
@@ -296,7 +306,7 @@ def simulate_detail(scenario: Scenario, actions: list[Action] | None = None,
         extra = [demand.index[-1] + pd.Timedelta(weeks=k) for k in range(1, lead + 1)]
         expected = seasonal_expectation(p, list(hist.index) + list(demand.index) + extra)
         tr = simulate_series(demand.values, p, policy, warmup=hist.tolist(),
-                             delay_weeks=_delay_for(p, scenario), actions=actions,
+                             delay_weeks=_delay_for(p, scenario), alt_delay_weeks=_alt_delay_for(p, scenario), actions=actions,
                              start_week=demand.index[0], expected=expected)
         tr.insert(0, "WeekStart", [d.date() for d in demand.index])
         traces[p] = tr

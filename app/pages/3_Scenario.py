@@ -31,6 +31,7 @@ with loading("Waking up the agents"):  # only visible right after the app starts
     from agents.trigger import run
     from tools.interfaces import load_tables
     from ui import planner
+    from ui.approval import QUANTITY, show_decision
 
 st.markdown(planner.CSS, unsafe_allow_html=True)
 
@@ -70,19 +71,23 @@ def show_step(step: str, output: dict) -> None:
 def show_result(result) -> None:
     planner.show_recommendation(result, PRODUCT_NAMES)
     planner.show_plans(result, TARGET_SERVICE_LEVEL)
+
+
+def show_actions(result) -> None:
     with st.expander("What each plan orders and produces"):
         st.dataframe(
             [{"Plan": option.name, "Week": a.week, "Action": a.type.value.replace("_", " ").capitalize(),
               "Product": PRODUCT_NAMES.get(a.product, a.product), "Quantity": a.quantity,
               "From": SUPPLIER_NAMES.get(a.supplier, a.supplier) or "Own plant"}
              for option in result.options for a in option.actions],
-            hide_index=True, width="stretch",
+            hide_index=True, width="stretch", column_config=QUANTITY,
         )
 
 
 def answer(question: str) -> None:
     """Start the agents and draw every step as soon as it is finished."""
-    st.session_state.pop("answer", None)
+    for old in ("answer", "approved", "chosen_plan"):
+        st.session_state.pop(old, None)
     planner.show_trigger(question)
     if not os.getenv("ANTHROPIC_API_KEY"):
         st.error("The question can't be read: ANTHROPIC_API_KEY is missing in the .env file.")
@@ -113,10 +118,13 @@ def answer(question: str) -> None:
 
 
 def show_answer(question: str, steps: list) -> None:
-    """The finished answer: result first, the agents' messages folded below it."""
+    """The finished answer: result and decision first, the details folded below."""
     planner.show_trigger(question)
     show_step(*steps[0])
-    show_result(steps[-1][1]["result"])
+    result = steps[-1][1]["result"]
+    show_result(result)
+    show_decision(result, PRODUCT_NAMES, SUPPLIER_NAMES, TARGET_SERVICE_LEVEL)
+    show_actions(result)
     with st.expander("How the agents got there"):
         for step, output in steps[1:-1]:
             show_step(step, output)

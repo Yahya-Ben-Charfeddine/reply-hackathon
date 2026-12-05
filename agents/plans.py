@@ -4,6 +4,8 @@ Each template gets all proposed actions and returns the actions of its plan.
 An empty list means: this plan isn't possible for this question.
 """
 
+from collections import Counter
+
 from contracts.models import Action, ActionType, AgentProposal, PlanOption, Scenario
 from graph.data import network_tables
 from tools.interfaces import simulate
@@ -15,23 +17,31 @@ def alternative_supplier(actions: list[Action]) -> list[Action]:
 
 
 def split_order(actions: list[Action]) -> list[Action]:
-    """Buy half from the other supplier and half from the main supplier."""
+    """Buy about half from the other supplier and half from the main supplier."""
     plan, was_split = [], False
-    for order in alternative_supplier(actions):
+    orders = alternative_supplier(actions)
+    per_product = Counter(order.product for order in orders)
+    seen = Counter()
+    for order in orders:
         supplies = network_tables()["supplies"]
         offers = supplies[supplies.Product == order.product].set_index("Supplier")
         main = offers.index[offers.IsMainSupplier.astype(bool)][0]
-        half = order.quantity // 2
+        seen[order.product] += 1
+        if per_product[order.product] > 1:  # one order per week: every second one goes to the main supplier
+            half = order.quantity if seen[order.product] % 2 else 0
+        else:
+            half = order.quantity // 2
 
-        # Both halves must reach the minimum order quantity, otherwise keep the order in one piece
-        if half < offers.MOQ[main] or half < offers.MOQ[order.supplier]:
+        # Both parts must reach the minimum order quantity, otherwise keep the order in one piece
+        rest = order.quantity - half
+        if rest < offers.MOQ[main] or 0 < half < offers.MOQ[order.supplier]:
             plan.append(order)
             continue
 
         was_split = True
-        rest = order.quantity - half
-        plan.append(order.model_copy(update={
-            "quantity": half, "cost_eur": round(half * float(offers.NetPriceAmount[order.supplier]), 2)}))
+        if half:
+            plan.append(order.model_copy(update={
+                "quantity": half, "cost_eur": round(half * float(offers.NetPriceAmount[order.supplier]), 2)}))
         plan.append(order.model_copy(update={
             "type": ActionType.PURCHASE, "supplier": main,
             "quantity": rest, "cost_eur": round(rest * float(offers.NetPriceAmount[main]), 2)}))

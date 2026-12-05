@@ -1,0 +1,102 @@
+"""The last step on the Scenario page: the planner chooses a plan and approves it.
+
+Orders go to our practice SAP as one purchase request. Nothing is sent before the click.
+"""
+
+import logging
+from html import escape
+
+import streamlit as st
+
+from contracts.models import ActionType, CoordinatorResult, PlanOption
+from ui.style import html, icon, loading
+
+ORDERS = (ActionType.PURCHASE, ActionType.SWITCH_SUPPLIER, ActionType.EXPEDITE)
+PRODUCTION = (ActionType.PREBUILD, ActionType.PRODUCE_OVERTIME)
+QUANTITY = {"Quantity": st.column_config.NumberColumn(format="localized")}  # 43,287
+
+CSS = """
+<style>
+.decide { font-size: 20px; font-weight: 700; color: #111827; margin-top: 10px; }
+.decide-info { font-size: 14px; line-height: 1.5; color: #4b5563; margin-bottom: 10px; }
+.decide-info .low { color: #b42318; font-weight: 600; }
+.approved { display: flex; gap: 14px; align-items: center; background: #e9f7f1; border: 1px solid #b9e3d1; border-radius: 16px;
+            padding: 16px 20px; margin: 10px 0; color: #0b4f3c; font-size: 14px; line-height: 1.5; }
+.approved b { display: block; font-size: 17px; }
+</style>
+"""
+
+
+def _count(number: int, word: str) -> str:
+    return f"{number:,} {word}{'' if number == 1 else 's'}"
+
+
+def describe(plan: PlanOption) -> str:
+    """What the planner says yes to, in one line."""
+    orders = [a for a in plan.actions if a.type in ORDERS]
+    built = sum(a.quantity for a in plan.actions if a.type in PRODUCTION)
+    parts = []
+    if orders:
+        suppliers = len({a.supplier for a in orders})
+        parts.append(f"{_count(len(orders), 'order')} to {_count(suppliers, 'supplier')}, sent to SAP")
+    if built:
+        parts.append(f"{built:,} extra units from your own plant")
+    return " · ".join(parts) or "No extra orders, only the coordinated weekly ordering"
+
+
+def send_to_sap(plan: PlanOption) -> dict | None:
+    """One purchase request with all orders of the plan. None: the plan buys nothing extra."""
+    orders = [a for a in plan.actions if a.type in ORDERS]
+    if not orders:
+        return None
+    from sap_mock import client  # ui/warmup.py has usually loaded it already
+    try:
+        return client.get_client().create_purchase_requisition(orders, f"AI plan: {plan.name}"[:40])  # SAP allows 40 characters
+    except Exception:
+        client._client = None  # connect again on the next try
+        raise
+
+
+def show_decision(result: CoordinatorResult, product_names: dict, supplier_names: dict, target: int) -> None:
+    st.markdown(CSS, unsafe_allow_html=True)
+    if "approved" in st.session_state:
+        _show_approved(*st.session_state["approved"], product_names, supplier_names)
+        return
+
+    html('<div class="decide">Your decision</div>')
+    plans = {option.name: option for option in result.options}
+    name = st.radio("Choose a plan", list(plans), index=list(plans).index(result.recommended), horizontal=True,
+                    key="chosen_plan", label_visibility="collapsed")
+    plan = plans[name]
+    service = plan.kpis.service_level_pct
+    low = f' · <span class="low">only {service}% on time, the target is {target}%</span>' if service < target else ""
+    html(f'<div class="decide-info">{escape(describe(plan))}{low}</div>')
+
+    if st.button(f"Approve: {name}", type="primary", key="approve"):
+        try:
+            with loading("Sending the plan to SAP"):
+                answer = send_to_sap(plan)
+        except Exception:  # whatever goes wrong, the planner must know that nothing is confirmed
+            logging.exception("The purchase request failed")
+            st.error("SAP did not confirm the purchase request. Please try again.")
+            return
+        st.session_state["approved"] = (plan, answer)  # an answer can be approved only once
+        st.rerun()
+
+
+def _show_approved(plan: PlanOption, answer: dict | None, product_names: dict, supplier_names: dict) -> None:
+    built = sum(a.quantity for a in plan.actions if a.type in PRODUCTION)
+    title = f"Purchase request {answer['PurchaseRequisition']} created" if answer else "Plan approved"
+    text = f"You approved: {plan.name}."
+    if not answer:
+        text += " It needs no extra orders, so nothing was sent to SAP."
+    if built:
+        text += f" Please tell your plant to build the {built:,} extra units. This is not sent to SAP."
+    html(f'<div class="approved" role="status">{icon("check", 26, "#0a7d5f")}<div><b>{escape(title)}</b>{escape(text)}</div></div>')
+    if answer:
+        with st.expander("What was ordered"):
+            st.dataframe([{"Order week": a.week, "Product": product_names.get(a.product, a.product), "Quantity": a.quantity,
+                           "Supplier": supplier_names.get(a.supplier, a.supplier)} for a in plan.actions if a.type in ORDERS],
+                         hide_index=True, width="stretch", column_config=QUANTITY)
+        with st.expander("The message sent to SAP (practice system)"):
+            st.json(answer["payload"])

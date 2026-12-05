@@ -16,6 +16,11 @@ def test_split_shares_the_order_between_both_suppliers():
     assert sum(p.quantity for p in parts) == 5001
 
 
+def test_weekly_orders_alternate_between_the_suppliers():
+    parts = split_order([order(2400), order(2400), order(2400)])
+    assert [(p.supplier, p.quantity) for p in parts] == [("SUP-200", 2400), ("SUP-100", 2400), ("SUP-200", 2400)]
+
+
 def test_no_split_below_the_minimum_order():
     assert split_order([order(2000)]) == []  # minimum is 2000 per supplier
 

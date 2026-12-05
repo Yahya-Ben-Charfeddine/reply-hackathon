@@ -4,6 +4,8 @@ Copy one into your own file (e.g. agents/inventory.py) to start your agent.
 Every agent is a function that reads the state and returns only what it adds.
 """
 
+import math
+
 from agents.state import State
 from contracts.models import Action, ActionType, AgentName, AgentProposal
 from graph.tools import alternative_suppliers
@@ -14,6 +16,10 @@ def short_list(parts: list[str], show: int = 2) -> str:
     """The chat has room for one line: name the first two and count the rest."""
     more = len(parts) - show
     return ", ".join(parts[:show]) + (f" and {more} more" if more > 0 else "")
+
+
+def in_weeks(number: int) -> str:
+    return f"{number} week{'' if number == 1 else 's'}"
 
 
 def demand_agent(state: State) -> dict:
@@ -45,19 +51,35 @@ def inventory_agent(state: State) -> dict:
     return {"projections": projections, "proposals": [proposal]}
 
 
+def spread_order(product: str, quantity: int, offer: dict, weeks: list) -> list[Action]:
+    """One equal order per week: never more than the supplier can deliver, never less than the minimum order."""
+    limit = offer["WeeklyCapacityQuantity"]
+    count = min(math.ceil(quantity / limit), len(weeks))
+    quantity = min(quantity, count * limit)  # what doesn't fit in the weeks can't be ordered
+    actions = []
+    for i in range(count):
+        units = max(quantity // count + (i < quantity % count), offer["MOQ"])
+        actions.append(Action(
+            type=ActionType.SWITCH_SUPPLIER, product=product, week=weeks[i], quantity=units,
+            supplier=offer["Supplier"], cost_eur=round(units * offer["NetPriceAmount"], 2),
+        ))
+    return actions
+
+
 def procurement_agent(state: State) -> dict:
     missing = state.get("missing_units", {})  # empty in round 1
-    actions = []
+    actions, parts = [], []
     for p, table in state["projections"].items():
-        offer = alternative_suppliers(p)[0]
-        quantity = 2 * offer["MOQ"] + missing.get(p, 0)  # [stub] 2 * MOQ should be the real shortage
-        actions.append(Action(
-            type=ActionType.SWITCH_SUPPLIER, product=p, week=table.WeekStart.iloc[1], quantity=quantity,
-            supplier=offer["Supplier"], cost_eur=round(quantity * offer["NetPriceAmount"], 2),
-        ))
+        offers = alternative_suppliers(p, exclude=state["scenario"].delayed_supplier)
+        if not offers:  # the only alternative is the late supplier itself
+            continue
+        quantity = 2 * offers[0]["MOQ"] + missing.get(p, 0)  # [stub] 2 * MOQ should be the real shortage
+        orders = spread_order(p, quantity, offers[0], list(table.WeekStart)[1:])
+        actions += orders
+        parts.append(f"{sum(a.quantity for a in orders):,} {p} from {offers[0]['Supplier']} in {in_weeks(len(orders))}")
     proposal = AgentProposal(
         agent=AgentName.PROCUREMENT,
-        summary="[stub] " + short_list([f"Order {a.quantity:,} {a.product} from {a.supplier}" for a in actions]),
+        summary="[stub] " + ("Order " + short_list(parts) if parts else "No other supplier can help"),
         actions=actions,
         rationale="[stub]",
         confidence=0.5,
@@ -85,7 +107,7 @@ def production_agent(state: State) -> dict:
         plan = spread_production(p, 1000 + missing.get(p, 0), table)  # [stub] 1000 should be the real shortage
         weeks = len({a.week for a in plan})
         actions += plan
-        parts.append(f"{sum(a.quantity for a in plan):,} {p} in {weeks} week{'s' if weeks != 1 else ''}")
+        parts.append(f"{sum(a.quantity for a in plan):,} {p} in {in_weeks(weeks)}")
     proposal = AgentProposal(
         agent=AgentName.PRODUCTION,
         summary="[stub] Pre-build " + short_list(parts),
