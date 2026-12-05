@@ -23,10 +23,13 @@ try:
 except ImportError:
     pass
 
+from datetime import timedelta
+
 from contracts.models import Action, ActionType
 
 ODATA = "/sap/opu/odata/sap"
 BUYABLE = {ActionType.PURCHASE, ActionType.SWITCH_SUPPLIER, ActionType.EXPEDITE}
+EXPEDITE_DAYS = 7  # an expedited order arrives after one week (same as tools/inventory.py)
 
 
 class SapClient:
@@ -91,16 +94,19 @@ class SapClient:
         for a in actions:
             if a.type not in BUYABLE or a.quantity <= 0:
                 continue
-            price = ""
-            if a.supplier:
-                m = info[(info.Product == a.product) & (info.Supplier == a.supplier)]
-                price = str(m.NetPriceAmount.iloc[0]) if len(m) else ""
+            offers = info[info.Product == a.product]
+            # a.week is the order week; S/4 wants the date the goods arrive
+            offer = offers[offers.Supplier == a.supplier] if a.supplier else offers[offers.IsMainSupplier.astype(bool)]
+            price = str(offer.NetPriceAmount.iloc[0]) if a.supplier and len(offer) else ""
+            days = EXPEDITE_DAYS if a.type == ActionType.EXPEDITE else \
+                int(offer.PlannedDeliveryDurationInDays.iloc[0]) if len(offer) else 0
+            delivery = a.week + timedelta(days=days)
             items.append({
                 "Material": a.product,
                 "Plant": "DE01",
                 "RequestedQuantity": str(a.quantity),
                 "BaseUnit": units.get(a.product, ""),
-                "DeliveryDate": a.week.isoformat() + "T00:00:00",
+                "DeliveryDate": delivery.isoformat() + "T00:00:00",
                 "FixedSupplier": a.supplier or "",
                 "PurchaseRequisitionPrice": price,
                 "PurReqnItemCurrency": "EUR",
