@@ -51,3 +51,50 @@ def test_agent_texts_are_easy_to_read():
     from ui.planner import with_names
     text = with_names("CEM-1001 runs out 2026-12-04: 24268 units, 4,000 from SUP-100", {"CEM-1001": "Cement"})
     assert text == "Cement runs out 4 Dec: 24,268 units, 4,000 from SUP-100"
+
+
+@pytest.fixture
+def practice_sap(monkeypatch, tmp_path):
+    """The practice SAP, with its own empty storage, so tests never touch the demo data."""
+    from sap_mock import client, server
+    monkeypatch.setenv("SAP_MOCK_URL", "http://127.0.0.1:9")  # nothing runs there: SAP runs inside the test
+    monkeypatch.setattr(server, "PR_STORE", tmp_path / "requests.json")
+    sap = client.SapClient()
+    monkeypatch.setattr(client, "get_client", lambda: sap)
+    return server
+
+
+def _choose_and_approve(page, plan):
+    page.radio(key="chosen_plan").set_value(plan).run()
+    page.button(key="approve").click().run()
+    assert not page.exception
+    return "\n".join(m.value for m in page.markdown)
+
+
+def test_approve_creates_one_purchase_request(page, monkeypatch, practice_sap):
+    _ask(page, monkeypatch, Scenario(products=["CEM-1001"], delayed_supplier="SUP-100", supplier_delay_weeks=4))
+    assert practice_sap._load_prs() == []  # nothing is sent before the click
+    text = _choose_and_approve(page, "Alternative supplier")
+    assert "Purchase request 0010000001 created" in text
+
+    page.run()  # no second request, and the button is gone
+    assert len(practice_sap._load_prs()) == 1
+    assert not [b for b in page.button if b.key == "approve"]
+
+    _ask(page, monkeypatch, Scenario(products=["CEM-1001"], demand_uplift_pct=30))
+    assert page.button(key="approve")  # a new answer can be approved again
+
+
+def test_a_plan_from_the_own_plant_is_not_sent_to_sap(page, monkeypatch, practice_sap):
+    _ask(page, monkeypatch, Scenario(products=["CEM-1001"], delayed_supplier="SUP-100", supplier_delay_weeks=4))
+    text = _choose_and_approve(page, "Pre-build")
+    assert "nothing was sent to SAP" in text and "tell your plant" in text
+    assert practice_sap._load_prs() == []
+
+
+def test_a_failed_request_is_not_shown_as_approved(page, monkeypatch, practice_sap):
+    _ask(page, monkeypatch, Scenario(products=["CEM-1001"], delayed_supplier="SUP-100", supplier_delay_weeks=4))
+    monkeypatch.setattr("sap_mock.client.SapClient.create_purchase_requisition", lambda *a: 1 / 0)
+    text = _choose_and_approve(page, "Alternative supplier")
+    assert "did not confirm" in page.error[0].value and "created" not in text
+    assert page.button(key="approve")  # the planner can try again

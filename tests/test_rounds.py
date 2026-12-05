@@ -1,5 +1,7 @@
 """The second round, tested with a fake simulate() because the real one isn't ready yet."""
 
+from collections import Counter
+
 from agents import checker, parser, plans
 from agents.graph import graph
 from contracts.models import Kpis, Scenario
@@ -19,7 +21,7 @@ def run(monkeypatch, products, service_level):
 
 
 def quantities(state, agent):
-    return [p.actions[0].quantity for p in state["result"].proposals if p.agent.value == agent]
+    return [sum(a.quantity for a in p.actions) for p in state["result"].proposals if p.agent.value == agent]
 
 
 def test_one_round_when_a_plan_is_good_enough(monkeypatch):
@@ -49,4 +51,7 @@ def test_it_stops_after_round_2(monkeypatch):
 def test_missing_units_are_counted_per_product(monkeypatch):
     state = run(monkeypatch, ["CEM-1001", "BRK-1003"], lambda quantity: 80)
     last = [p for p in state["result"].proposals if p.agent.value == "procurement"][-1]
-    assert {a.product: a.quantity for a in last.actions} == {"CEM-1001": 4700, "BRK-1003": 2 * 160 + 700}
+    totals = Counter()
+    for a in last.actions:
+        totals[a.product] += a.quantity
+    assert totals == {"CEM-1001": 4700, "BRK-1003": 2 * 160 + 700}
