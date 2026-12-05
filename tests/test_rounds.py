@@ -24,22 +24,37 @@ def quantities(state, agent):
     return [sum(a.quantity for a in p.actions) for p in state["result"].proposals if p.agent.value == agent]
 
 
+def per_product(state, agent="procurement"):
+    last = [p for p in state["result"].proposals if p.agent.value == agent][-1]
+    totals = Counter()
+    for a in last.actions:
+        totals[a.product] += a.quantity
+    return totals
+
+
+def round_1(monkeypatch, products):
+    """What the agents order when round 1 is good enough. The real agents order the real shortage,
+    so the tests below compare with this instead of fixed numbers."""
+    return run(monkeypatch, products, lambda quantity: 95)
+
+
 def test_one_round_when_a_plan_is_good_enough(monkeypatch):
-    state = run(monkeypatch, ["CEM-1001"], lambda quantity: 95)
+    state = round_1(monkeypatch, ["CEM-1001"])
     assert state["round"] == 1
-    assert quantities(state, "procurement") == [4000]
+    assert len(quantities(state, "procurement")) == 1 and quantities(state, "procurement")[0] > 0
     assert "Supplier + pre-build" not in [o.name for o in state["options"]]
 
 
 def test_round_2_adds_the_missing_units(monkeypatch):
-    state = run(monkeypatch, ["CEM-1001"], lambda quantity: 96 if quantity >= 4700 else 90)
+    [ordered] = quantities(round_1(monkeypatch, ["CEM-1001"]), "procurement")
+    state = run(monkeypatch, ["CEM-1001"], lambda quantity: 96 if quantity >= ordered + 700 else 90)
     assert state["round"] == 2
-    assert quantities(state, "procurement") == [4000, 4700]
+    assert quantities(state, "procurement") == [ordered, ordered + 700]
     assert quantities(state, "production") == [1000, 1700]
     plan = {o.name: o for o in state["options"]}
     assert plan["Alternative supplier"].kpis.service_level_pct == 96
-    assert sum(a.quantity for a in plan["Alternative supplier"].actions) == 4700  # only the newest proposal counts
-    assert sum(a.quantity for a in plan["Supplier + pre-build"].actions) == 6400
+    assert sum(a.quantity for a in plan["Alternative supplier"].actions) == ordered + 700  # only the newest proposal counts
+    assert sum(a.quantity for a in plan["Supplier + pre-build"].actions) == ordered + 700 + 1700
 
 
 def test_it_stops_after_round_2(monkeypatch):
@@ -49,9 +64,9 @@ def test_it_stops_after_round_2(monkeypatch):
 
 
 def test_missing_units_are_counted_per_product(monkeypatch):
+    first = per_product(round_1(monkeypatch, ["CEM-1001", "BRK-1003"]))
     state = run(monkeypatch, ["CEM-1001", "BRK-1003"], lambda quantity: 80)
-    last = [p for p in state["result"].proposals if p.agent.value == "procurement"][-1]
-    totals = Counter()
-    for a in last.actions:
-        totals[a.product] += a.quantity
-    assert totals == {"CEM-1001": 4700, "BRK-1003": 2 * 160 + 700}
+    second = per_product(state)
+    assert second["CEM-1001"] == first["CEM-1001"] + 700
+    # brick: the other supplier can deliver only 186 a week, so not all 700 fit in the 12 weeks
+    assert first["BRK-1003"] < second["BRK-1003"] <= first["BRK-1003"] + 700

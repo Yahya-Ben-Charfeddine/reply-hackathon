@@ -8,7 +8,8 @@ from agents.parser import parse_question
 # When a real agent is ready, import it here instead of its stub.
 from agents.demand import demand_agent
 from agents.inventory_agent import inventory_agent
-from agents.stubs import procurement_agent, production_agent
+from agents.procurement import procurement_agent
+from agents.stubs import production_agent
 from agents.state import State
 
 

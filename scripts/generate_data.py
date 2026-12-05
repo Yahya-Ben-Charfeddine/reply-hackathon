@@ -95,7 +95,8 @@ def build(seed: int, disruption: dict | None = DISRUPTION) -> dict[str, pd.DataF
             dict(Supplier=alt_sup[0], SupplierName=alt_sup[1], Product=prod,
                  NetPriceAmount=round(main_price * 1.12, 2), Currency="EUR",
                  PlannedDeliveryDurationInDays=alt_lt_days,
-                 WeeklyCapacityQuantity=int(base * 0.6), OnTimeDeliveryRate=0.95,
+                 WeeklyCapacityQuantity=max(int(base * 0.6), lot * 4),  # can deliver at least one minimum order
+                 OnTimeDeliveryRate=0.95,
                  IsMainSupplier=False),
         ]
         sup_lt_weeks = main_lt_days // 7

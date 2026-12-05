@@ -47,7 +47,7 @@ def test_client_builds_requisition_from_actions():
     assert res["PurchaseRequisition"].startswith("00100")
     assert len(res["items"]) == 1 and res["items"][0]["FixedSupplier"] == "SUP-200"
     assert res["summary"][0] == {"PurchaseRequisition": res["PurchaseRequisition"], "Material": "CEM-1001",
-                                 "Supplier": "SUP-200", "RequestedQuantity": 4000, "DeliveryDate": "2026-12-21"}
+                                 "Supplier": "SUP-200", "RequestedQuantity": 4000, "DeliveryDate": "2027-01-04"}
 
 
 def test_live_check_falls_back_without_key():
@@ -83,3 +83,14 @@ def test_shortage_start_week_and_status_values():
     assert {n["status"] for n in g["nodes"]} <= set(STATUS_VALUES)
     alt = [e for e in g["edges"] if e["type"] == "SUPPLIES" and not e["is_main"]]
     assert len(alt) == 8, "one alternative supplier per product"
+
+
+def test_delivery_date_is_order_week_plus_delivery_time():
+    api.delete("/custom/reset")
+    week = date(2026, 12, 21)
+    res = SapClient().create_purchase_requisition([
+        Action(type=ActionType.SWITCH_SUPPLIER, product="CEM-1001", week=week, quantity=2000, supplier="SUP-200"),  # 14 days
+        Action(type=ActionType.PURCHASE, product="CEM-1001", week=week, quantity=2000),                            # main SUP-100, 21 days
+        Action(type=ActionType.EXPEDITE, product="CEM-1001", week=week, quantity=2000, supplier="SUP-100"),        # 7 days
+    ])
+    assert [row["DeliveryDate"] for row in res["summary"]] == ["2027-01-04", "2027-01-11", "2026-12-28"]
