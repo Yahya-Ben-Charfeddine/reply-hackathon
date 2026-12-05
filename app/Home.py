@@ -67,12 +67,16 @@ suppliers = supplier_risk()
 swings = order_swings()
 slow = [s for s in suppliers if s["RiskLevel"] == "HIGH"]
 
-page_header("Control tower", "Supply chain today", "What needs your attention this week, before small swings turn into big costs.",
-            (f"Week of {week:%d %b %Y}", f"{len(products)} products", f"{len(suppliers)} suppliers"))
+head = st.empty()  # filled after the live replay, which knows the week on screen
 
 with st.container(key="card_live"):
     scene3d(swings, suppliers, f"{week:%d %b %Y}")  # the chain in 3D; turns red with the replay
     shown = live_mode()  # Play: the last weeks as the system saw them, until the alert fires
+replay = st.session_state.get("replay_week")
+with head.container():
+    page_header("Control tower", "Supply chain today", "What needs your attention this week, before small swings turn into big costs.",
+                ("Replay · week of " + f"{replay:%d %b %Y}".lstrip("0") if replay is not None else f"Week of {week:%d %b %Y}",
+                 f"{len(products)} products", f"{len(suppliers)} suppliers"))
 if shown:  # None while the replay shows a calm week
     supplier = shown["supplier"]
     with st.container(key=f"alert_{supplier['Supplier']}", horizontal=True, vertical_alignment="center"):

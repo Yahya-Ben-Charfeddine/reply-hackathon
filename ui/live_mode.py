@@ -71,6 +71,8 @@ export default function ({ parentElement, data, setStateValue }) {
   const draw = i => {
     const f = frames[i];
     window.dispatchEvent(new CustomEvent("live-week", { detail: f }));  // the 3D scene on Home listens
+    const fact = document.querySelector(".week-fact");  // the week at the top of Home
+    if (fact) fact.textContent = (i === last ? "Week of " : "Replay · week of ") + f.week;
     $(".live-week").textContent = "Week of " + f.week;
     steps().forEach((el, k) => { el.className = k > i ? "" : (frames[k].alert ? "hit" : "on"); });
     f.rows.forEach(r => {
@@ -151,7 +153,9 @@ def live_mode(tick_ms: int = 900) -> dict | None:
               "scale": round(biggest * 1.15, 2)},
         default={"position": today}, on_position_change=lambda: None, key="live_mode",
     )
-    frame = frames[min(int(result.position), today)]
+    position = min(int(result.position), today)
+    frame = frames[position]
+    st.session_state["replay_week"] = frame["week"] if position < today else None  # for the top of Home
     if frame["alert"] is None:
         return None
     supplier = frame["alert"].scenario.delayed_supplier
