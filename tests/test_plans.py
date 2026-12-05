@@ -1,6 +1,6 @@
 from datetime import date
 
-from agents.plans import build_plans, split_order
+from agents.plans import NO_ACTIONS, build_plans, split_order
 from contracts.models import Action, ActionType, AgentName, AgentProposal, Scenario
 
 
@@ -26,6 +26,6 @@ def test_only_possible_plans_are_built():
         return [p.name for p in build_plans(Scenario(), [proposal])]
 
     prebuild = Action(type=ActionType.PREBUILD, product="CEM-1001", week=date(2026, 12, 7), quantity=1000)
-    assert names(order(4000), prebuild) == ["Alternative supplier", "Split order", "Pre-build"]
-    assert names(prebuild) == ["Pre-build"]
-    assert names() == []
+    assert names(order(4000), prebuild) == [NO_ACTIONS, "Alternative supplier", "Split order", "Pre-build"]
+    assert names(prebuild) == [NO_ACTIONS, "Pre-build"]
+    assert names() == [NO_ACTIONS]

@@ -45,3 +45,9 @@ def test_missing_key_is_explained(page, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")
     page.chat_input[0].set_value("What if cement demand rises 30%?").run()
     assert "ANTHROPIC_API_KEY" in page.error[0].value
+
+
+def test_agent_texts_are_easy_to_read():
+    from ui.planner import with_names
+    text = with_names("CEM-1001 runs out 2026-12-04: 24268 units, 4,000 from SUP-100", {"CEM-1001": "Cement"})
+    assert text == "Cement runs out 4 Dec: 24,268 units, 4,000 from SUP-100"

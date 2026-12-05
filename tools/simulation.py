@@ -128,10 +128,12 @@ def simulate_series(demand, product: str, policy: str = "baseline", *,
             arrive, price = t0 + (pp["alt_lt_weeks"] or lt), pp["alt_price"] or pp["main_price"]
         elif a.type == ActionType.EXPEDITE:
             arrive, price = t0 + EXPEDITE_WEEKS, pp["main_price"] * 1.15
-        else:  # PRODUCE_OVERTIME, PREBUILD: in stock the same week
-            arrive, price = t0, pp["overtime_cost"]
+        else:  # PRODUCE_OVERTIME, PREBUILD: in stock the same week, costs the material and the extra work
+            arrive, price = t0, pp["main_price"] + pp["overtime_cost"]
         action_supply[arrive] = action_supply.get(arrive, 0.0) + a.quantity
-        action_cost += a.cost_eur if a.cost_eur else a.quantity * price
+        own_plant = a.type in (ActionType.PRODUCE_OVERTIME, ActionType.PREBUILD)
+        # own production is always priced here, so no agent can forget the material
+        action_cost += a.cost_eur if a.cost_eur and not own_plant else a.quantity * price
 
     # same starting state for both policies: a calm chain, stock for the lead times
     dist_stock, dist_backlog = avg * 3.0, 0.0

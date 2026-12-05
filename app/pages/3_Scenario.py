@@ -50,7 +50,7 @@ NEXT = {
     "plan_builder": "The Coordinator is comparing the plans",
 }
 tables = load_tables()
-PRODUCT_NAMES = tables["products"].set_index("Product").ProductDescription.to_dict()
+PRODUCT_NAMES = planner.short_names(tables["products"])
 SUPPLIER_NAMES = tables["suppliers"].drop_duplicates("Supplier").set_index("Supplier").SupplierName.to_dict()
 
 
@@ -59,7 +59,7 @@ def show_step(step: str, output: dict) -> None:
     if step == "parser":
         planner.show_scenario(output["scenario"], PRODUCT_NAMES, SUPPLIER_NAMES)
     for proposal in output.get("proposals", []):
-        planner.show_proposal(proposal)
+        planner.show_proposal(proposal, PRODUCT_NAMES)
     if output.get("missing_units"):
         best = max(option.kpis.service_level_pct for option in output["options"])
         planner.show_second_round(best, output["missing_units"], PRODUCT_NAMES, TARGET_SERVICE_LEVEL)
@@ -68,11 +68,9 @@ def show_step(step: str, output: dict) -> None:
 
 
 def show_result(result) -> None:
-    planner.show_recommendation(result)
-    st.markdown("#### Compare the plans")
-    st.caption(f"Calculated by simulating 26 weeks. Target: {TARGET_SERVICE_LEVEL}% of demand delivered on time.")
+    planner.show_recommendation(result, PRODUCT_NAMES)
     planner.show_plans(result, TARGET_SERVICE_LEVEL)
-    with st.expander("What each plan does"):
+    with st.expander("What each plan orders and produces"):
         st.dataframe(
             [{"Plan": option.name, "Week": a.week, "Action": a.type.value.replace("_", " ").capitalize(),
               "Product": PRODUCT_NAMES.get(a.product, a.product), "Quantity": a.quantity,
@@ -103,13 +101,25 @@ def answer(question: str) -> None:
             waiting = NEXT["inventory"] if output.get("missing_units") else NEXT.get(step)
             if waiting:
                 status.markdown(planner.working(waiting), unsafe_allow_html=True)
-        st.session_state["answer"] = (question, steps)  # still there after visiting another page
     except QuestionError as error:
         st.warning(str(error))
     except anthropic.AnthropicError:
         st.error("Claude can't be reached. Please check the internet connection and the API key, then try again.")
     finally:
         status.empty()
+    if steps and "result" in steps[-1][1]:
+        st.session_state["answer"] = (question, steps)  # still there after visiting another page
+        st.rerun()  # show it in the short form
+
+
+def show_answer(question: str, steps: list) -> None:
+    """The finished answer: result first, the agents' messages folded below it."""
+    planner.show_trigger(question)
+    show_step(*steps[0])
+    show_result(steps[-1][1]["result"])
+    with st.expander("How the agents got there"):
+        for step, output in steps[1:-1]:
+            show_step(step, output)
 
 
 # --- The question ------------------------------------------------------------------------
@@ -128,7 +138,4 @@ with area.container():
     if question:
         answer(question)
     elif "answer" in st.session_state:
-        asked, steps = st.session_state["answer"]
-        planner.show_trigger(asked)
-        for step, output in steps:
-            show_step(step, output)
+        show_answer(*st.session_state["answer"])
