@@ -9,22 +9,22 @@ slider position once, and the browser switches between them. The browser also te
 import streamlit as st
 
 _CSS = """
-.live-slider { background: #fff; border: 1px solid #e7e9ee; border-radius: 18px; padding: 20px 22px;
-               box-shadow: 0 1px 3px rgba(16,24,40,.05); margin-bottom: 16px; }
+.live-slider { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px;
+               box-shadow: var(--shadow); margin-bottom: 16px; }
 .live-slider .top { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
-.live-slider label { font-size: 15px; font-weight: 600; color: #111827; }
-.live-slider output { font-size: 22px; font-weight: 800; color: #14284b; font-variant-numeric: tabular-nums; }
+.live-slider label { font-size: 15px; font-weight: 600; color: var(--fg); }
+.live-slider output { font-family: var(--display); font-size: 24px; font-weight: 800; color: var(--fg); font-variant-numeric: tabular-nums; }
 .live-slider input { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; margin: 16px 0 10px;
                      border-radius: 3px; cursor: pointer;
-                     background: linear-gradient(to right, #14284b var(--fill), #e7e9ee var(--fill)); }
+                     background: linear-gradient(to right, var(--blue) var(--fill), var(--line2) var(--fill)); }
 .live-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%;
-                     background: #14284b; border: 3px solid #fff; box-shadow: 0 1px 5px rgba(16,24,40,.4); }
+                     background: var(--blue); border: 3px solid var(--card); box-shadow: var(--shadow); }
 .live-slider input::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%;
-                     background: #14284b; border: 3px solid #fff; box-shadow: 0 1px 5px rgba(16,24,40,.4); }
-.live-slider input:focus-visible { outline: 2px solid #257de0; outline-offset: 6px; }
-.live-slider .ends { display: flex; justify-content: space-between; font-size: 12px; color: #6b7280; }
-.live-insight { background: #e8edf6; border: 1px solid #d6e0f0; border-radius: 14px; padding: 16px 18px;
-                margin-bottom: 16px; color: #14284b; font-size: 16px; line-height: 1.5; min-height: 82px; }
+                     background: var(--blue); border: 3px solid var(--card); box-shadow: var(--shadow); }
+.live-slider input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 6px; }
+.live-slider .ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--mute); }
+.live-insight { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--blue); border-radius: 12px; padding: 16px 18px;
+                margin-bottom: 16px; color: var(--fg); font-size: 16px; line-height: 1.5; min-height: 82px; }
 .live-chain .ratio, .live-chain .link small { font-variant-numeric: tabular-nums; }
 .live-chain .bar b { transition: width .2s ease-out; }
 """

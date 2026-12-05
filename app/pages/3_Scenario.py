@@ -12,23 +12,22 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from ui.style import apply_style, html, loading  # noqa: E402
+from ui.style import apply_style, loading, page_header  # noqa: E402
 from ui.warmup import wait_for_agents  # noqa: E402
 
 apply_style("Scenario")  # must be the first Streamlit call
 
-html('<div class="eyebrow">Step 3 · Plan together</div>')
-st.title("Ask the agents")
-st.caption("Ask what happens if demand changes or a supplier is late. "
-           "The agents work out plans, the simulation tests them, and you decide.")
+page_header("Plan", "Ask the agents", "Ask what happens if demand changes or a supplier is late. "
+            "The agents work out plans, the simulation tests them, and you decide.", ("4 agents", "26 weeks simulated", "You approve"))
 
-with loading("Waking up the agents"):  # only visible right after the app starts
+with loading("Waking up the agents", at_least=1.2):  # always seen on the first visit; longer right after the app starts
     wait_for_agents()
     import anthropic
 
     from agents.checker import TARGET_SERVICE_LEVEL
     from agents.parser import QuestionError
     from agents.trigger import run
+    from contracts.models import Alert
     from tools.interfaces import load_tables
     from ui import planner
     from ui.approval import QUANTITY, show_decision
@@ -59,6 +58,8 @@ def show_step(step: str, output: dict) -> None:
     """Draw what one step wrote on the whiteboard."""
     if step == "parser":
         planner.show_scenario(output["scenario"], PRODUCT_NAMES, SUPPLIER_NAMES)
+    if step == "alert":
+        planner.show_scenario(output["scenario"], PRODUCT_NAMES, SUPPLIER_NAMES, label="Planning for")
     for proposal in output.get("proposals", []):
         planner.show_proposal(proposal, PRODUCT_NAMES)
     if output.get("missing_units"):
@@ -84,18 +85,23 @@ def show_actions(result) -> None:
         )
 
 
-def answer(question: str) -> None:
-    """Start the agents and draw every step as soon as it is finished."""
+def answer(question: str | Alert) -> None:
+    """Start the agents with a typed question or an alert, and draw every step as soon as it is finished."""
     for old in ("answer", "approved", "chosen_plan"):
         st.session_state.pop(old, None)
     planner.show_trigger(question)
-    if not os.getenv("ANTHROPIC_API_KEY"):
+    if isinstance(question, str) and not os.getenv("ANTHROPIC_API_KEY"):
         st.error("The question can't be read: ANTHROPIC_API_KEY is missing in the .env file.")
         return
 
     messages, status = st.container(), st.empty()
     status.markdown(planner.working(NEXT["start"]), unsafe_allow_html=True)
     steps = []
+    if isinstance(question, Alert):  # nothing to read: the alert already knows the supplier and the delay
+        steps.append(("alert", {"scenario": question.scenario}))
+        with messages:
+            show_step(*steps[0])
+        status.markdown(planner.working(NEXT["parser"]), unsafe_allow_html=True)
     try:
         for step, output in run(question):
             # Keep only what the page draws, not the big forecast tables
@@ -117,7 +123,7 @@ def answer(question: str) -> None:
         st.rerun()  # show it in the short form
 
 
-def show_answer(question: str, steps: list) -> None:
+def show_answer(question: str | Alert, steps: list) -> None:
     """The finished answer: result and decision first, the details folded below."""
     planner.show_trigger(question)
     show_step(*steps[0])
@@ -137,6 +143,7 @@ with st.container(key="examples", horizontal=True):
     for example in EXAMPLES:
         if st.button(example):
             question = example
+question = question or st.session_state.pop("alert", None)  # "Find a solution" on the Home page
 
 # --- The answer --------------------------------------------------------------------------
 area = st.empty()

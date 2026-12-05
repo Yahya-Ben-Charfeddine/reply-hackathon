@@ -9,14 +9,13 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-try:  # shared look, if the team's style module is there
-    from ui.style import apply_style  # noqa: E402
-    apply_style("Results")
-except Exception:  # noqa: BLE001
-    st.set_page_config(page_title="Results · Bullwhip Control Tower", layout="wide")
+from ui.style import apply_style, card_head, html, page_header, table  # noqa: E402
+
+apply_style("Results")  # must be the first Streamlit call
 
 from contracts.models import Scenario  # noqa: E402
 from tools.compare import compare  # noqa: E402
+from tools.interfaces import load_tables  # noqa: E402
 
 PRESETS = {
     "Challenge: demand +30% and main supplier 4 weeks late":
@@ -31,22 +30,23 @@ PRESETS = {
 
 CSS = """
 <style>
-.r-eyebrow{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#6b7280}
-.r-lead{font-size:17px;line-height:1.55;color:#111827;margin:4px 0 18px}
-.r-lead b{color:#0a8f6f}
+.r-lead{font-size:17px;line-height:1.55;color:var(--fg);margin:4px 0 10px}
+.r-lead b{color:var(--ok-t)}
 .r-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin:6px 0 8px}
-.r-card{background:#fff;border:1px solid #e7e9ee;border-radius:18px;padding:16px 16px 14px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
-.r-label{font-size:13px;font-weight:600;color:#111827}
-.r-unit{font-size:11px;color:#6b7280;margin-bottom:12px}
-.r-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:6px}
-.r-who{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#6b7280}
-.r-val{font-size:15px;font-weight:600;color:#6b7280;font-variant-numeric:tabular-nums}
-.r-val.ours{font-size:22px;font-weight:800;color:#111827;letter-spacing:-.02em}
-.r-bar{height:6px;border-radius:3px;background:#eef0f3;margin-top:4px;overflow:hidden}
-.r-bar b{display:block;height:100%;border-radius:3px}
-.r-badge{display:inline-block;margin-top:12px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px}
-.r-good{background:#e2f6f0;color:#0a8f6f} .r-bad{background:#fdecec;color:#c2410c} .r-same{background:#eef0f3;color:#6b7280}
-.r-note{font-size:13px;color:#6b7280;margin-top:6px}
+.r-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow);transition:transform .15s ease,box-shadow .15s ease}
+.r-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+.r-label{font-size:14px;font-weight:600}
+.r-unit{font-size:12px;color:var(--mute);margin-bottom:12px}
+.r-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:8px}
+.r-who{font-size:12px;font-weight:600;color:var(--mute);white-space:nowrap}
+.r-val{font-size:14px;font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums}
+.r-val.ours{font-family:var(--display);font-size:20px;font-weight:800;color:var(--fg);letter-spacing:-.02em}
+.r-bar{height:6px;border-radius:99px;background:var(--line);margin-top:4px;overflow:hidden}
+.r-bar b{display:block;height:100%;border-radius:99px;animation:grow .8s ease-out}
+@keyframes grow{from{width:0}}
+.r-badge{margin-top:12px}
+.r-note{font-size:13px;color:var(--mute);margin-top:6px}
+.was{color:var(--mute)}
 @media (max-width:1100px){.r-grid{grid-template-columns:repeat(2,1fr)}}
 </style>
 """
@@ -74,18 +74,18 @@ def card(row: dict) -> str:
     key, b, c = row["key"], row["traditional"], row["ours"]
     top = max(abs(b), abs(c)) or 1
     if row["improved"] is None:
-        cls, text = "r-same", "no change"
+        cls, text = "p-grey", "no change"
     else:
-        cls = "r-good" if row["improved"] else "r-bad"
+        cls = "p-ok" if row["improved"] else "p-warn"
         text = change_text(row)
-    ours_color = "#34d399" if row["improved"] in (True, None) else "#f59e0b"
+    ours_color = "var(--ok)" if row["improved"] in (True, None) else "var(--warn)"
     return f"""<div class="r-card">
       <div class="r-label">{row['metric']}</div><div class="r-unit">{row['unit']}</div>
       <div class="r-row"><span class="r-who">Traditional</span><span class="r-val">{fmt(key, b)}</span></div>
-      <div class="r-bar"><b style="width:{abs(b) / top * 100:.0f}%;background:#c4c9d2"></b></div>
+      <div class="r-bar"><b style="width:{abs(b) / top * 100:.0f}%;background:var(--line2)"></b></div>
       <div class="r-row"><span class="r-who">Our system</span><span class="r-val ours">{fmt(key, c)}</span></div>
       <div class="r-bar"><b style="width:{abs(c) / top * 100:.0f}%;background:{ours_color}"></b></div>
-      <span class="r-badge {cls}">{text}</span></div>"""
+      <span class="pill r-badge {cls}">{text}</span></div>"""
 
 
 def headline(rows: list[dict]) -> str:
@@ -111,8 +111,8 @@ def run(params: tuple) -> dict:
 
 
 st.markdown(CSS, unsafe_allow_html=True)
-st.markdown('<div class="r-eyebrow">Proof · digital twin · all 8 products · 26 weeks</div>', unsafe_allow_html=True)
-st.title("Traditional chain vs. our system")
+page_header("Proof", "Traditional chain vs. our system", "The same half year, played twice in the digital twin: once with the old way of ordering, once with ours.",
+            ("8 products", "26 weeks"))
 
 choice = st.selectbox("Scenario", list(PRESETS), index=0)
 params = dict(PRESETS[choice])
@@ -138,8 +138,19 @@ if worse:
                 f'Our system keeps a safety buffer at every level so customers keep getting their goods.</div>',
                 unsafe_allow_html=True)
 
-st.markdown("#### Product by product")
-st.dataframe(result["products"], hide_index=True, width="stretch")
+names = load_tables()["products"].set_index("Product").ProductGroup.str.capitalize()
+
+
+def before_after(row, column: str, form: str) -> str:
+    return f'<span class="was">{form.format(row[column + " (traditional)"])} →</span> <b>{form.format(row[column + " (ours)"])}</b>'
+
+
+with st.container(key="card_products"):
+    card_head("Product by product", "Traditional chain → our system")
+    html(table(["Product", ">Bullwhip", ">Missed units", ">Stock cost", ">Weeks with order shocks"], [
+        [f"{names[row['Product']]}<small>{row['Product']}</small>", before_after(row, "Bullwhip", "{:.1f}×"), before_after(row, "Missed units", "{:,}"),
+         before_after(row, "Stock cost €", "€{:,}"), before_after(row, "Order shocks", "{}")]
+        for _, row in result["products"].iterrows()]))
 
 with st.expander("How the two approaches differ"):
     st.markdown(

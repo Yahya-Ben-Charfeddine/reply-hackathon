@@ -1,0 +1,23 @@
+/* The dark version of tokens.css, used by the moon button (ui/theme.py).
+   The skill itself is light only; this is our addition. Navy tones, never pure black.
+   --ink and --on-acc stay the same: they are text on coloured fills. */
+:root[data-theme="dark"] {
+  --bg:      #0f1b32;
+  --soft:    #0b1526;
+  --card:    #12203a;
+  --raise:   #1a2b49;
+  --line:    #263a5e;
+  --line2:   #3a5180;
+  --fg:      #eaf1fb;
+  --fg2:     #bccadf;
+  --mute:    #93a5c1;
+  --cyan:    #4db4f2;
+  --blue:    #5b9bff;
+  --navy:    #1f4a8a;
+  --ok-t:    #4ade9f;
+  --warn-t:  #fbbf24;
+  --bad-t:   #fb8b8b;
+  --shadow:    0 1px 2px rgba(3,9,20,.3), 0 8px 28px -12px rgba(3,9,20,.6);
+  --shadow-lg: 0 2px 4px rgba(3,9,20,.3), 0 24px 50px -20px rgba(3,9,20,.8);
+  color-scheme: dark;
+}

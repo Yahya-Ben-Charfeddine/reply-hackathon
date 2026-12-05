@@ -11,7 +11,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from ui.style import (  # noqa: E402
-    INK, INK_2, PLOT_CONFIG, PRODUCT_COLORS, apply_style, chain_markup, html, loading, style_fig,
+    INK, INK_2, PLOT_CONFIG, PRODUCT_COLORS, apply_style, card_head, chain_markup, loading, page_header, style_fig,
 )
 
 apply_style("Overview")  # must be the first Streamlit call
@@ -73,9 +73,8 @@ def load_all():
 
 
 # --- Header ------------------------------------------------------------------------------
-html('<div class="eyebrow">Step 2 · Find the bullwhip</div>')
-st.title("Overview")
-st.caption("Where does the bullwhip effect build up? Data: synthetic (fake_data.py) until the real dataset arrives.")
+page_header("Monitor", "Where the bullwhip builds up", "Move the slider and watch how a small surprise grows on its way up the chain.",
+            ("Example chain", f"{len(PRODUCT_NAMES)} products", "104 weeks"))
 
 # --- What if: the panic slider, the insight and the chain (live while dragging) -------------
 with loading("Calculating the bullwhip"):
@@ -94,9 +93,8 @@ for _, r in ends.iterrows():
     label_y[r["product"]] = prev = y
 
 with st.container(key="card_chain"):
-    st.markdown("#### Order swings grow at every step up the chain")
-    st.caption("Bullwhip ratio = variance of a level's orders ÷ variance of real customer demand. "
-               "Dotted line = 1.0, no amplification.")
+    card_head("Order swings grow at every step up the chain",
+              "Bullwhip ratio = variance of a level's orders ÷ variance of real customer demand. Dotted line = 1.0, no amplification.")
 
     fig = go.Figure()
     fig.add_hline(y=1, line_dash="dot", line_color=INK_2, line_width=1)
@@ -128,11 +126,7 @@ with st.container(key="card_chain"):
     fig.update_yaxes(title="Bullwhip ratio (×)", rangemode="tozero")
     st.plotly_chart(fig, width="stretch", config=PLOT_CONFIG, key="bullwhip_chart")
 
-st.write("")
-
 # --- Chart 2: the orders explorer (stock-app style, interactive in the browser) -----------
-st.markdown("#### Explore the orders at each level")
-st.caption("Pick a level, product and time range. Hover the chart for weekly values.")
 components.html(explorer, height=EXPLORER_HEIGHT)
 
 # --- Table view -----------------------------------------------------------------------------------

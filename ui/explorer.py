@@ -10,7 +10,9 @@ All interaction (level, product, range, hover) runs in the browser: no Streamlit
 
 import json
 
-EXPLORER_HEIGHT = 820
+from ui.style import DARK_CSS, TOKENS_CSS
+
+EXPLORER_HEIGHT = 780
 LEVELS = ["Customer", "Distributor", "Wholesaler", "Manufacturer"]
 START_DATE = "2025-01-06"  # first Monday of the synthetic history (labels only)
 
@@ -40,47 +42,48 @@ def explorer_html(dfs: list, product_names: dict, start=0, default_product=None,
         "level": default_level,
         "start": START_DATE,
     }
-    return TEMPLATE.replace("__PAYLOAD__", json.dumps(payload))
+    return TEMPLATE.replace("__TOKENS__", TOKENS_CSS + DARK_CSS).replace("__PAYLOAD__", json.dumps(payload))
 
 
 TEMPLATE = r"""<!doctype html>
 <html><head><meta charset="utf-8">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-:root { --navy:#14284b; --navy2:#1f3f78; --accent:#ffb547; --up:#34d399; --down:#f87171;
-        --ink:#ffffff; --ink2:rgba(255,255,255,.62); --ink3:rgba(255,255,255,.38); --line:rgba(255,255,255,.09); }
+@font-face { font-family:'Inter Variable'; font-weight:100 900; src:url(/app/static/fonts/inter-latin-wght-normal.woff2) format('woff2-variations'); }
+@font-face { font-family:'Outfit Variable'; font-weight:100 900; src:url(/app/static/fonts/outfit-latin-wght-normal.woff2) format('woff2-variations'); }
+__TOKENS__
 * { box-sizing:border-box; }
-html,body { margin:0; background:transparent; font-family:Inter, system-ui, 'Segoe UI', sans-serif; color:var(--ink); }
-.card { background: radial-gradient(130% 120% at 100% 0%, var(--navy2) 0%, var(--navy) 50%, #0d1c37 100%);
-        border-radius:24px; padding:26px 28px 22px; box-shadow:0 18px 40px -20px rgba(20,40,75,.6); }
+html { color-scheme:light !important; }  /* must match the iframe, otherwise its background is not transparent */
+html,body { margin:0; background:transparent; font-family:var(--body); color:var(--fg); }
+.card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:22px 24px 18px; box-shadow:var(--shadow); margin:0 1px; }
+:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
 .head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; }
-.title { font-size:30px; font-weight:800; letter-spacing:-.02em; }
-.title small { font-size:15px; font-weight:500; color:var(--ink2); margin-left:10px; letter-spacing:0; }
+.title { font-family:var(--display); font-size:26px; font-weight:800; letter-spacing:-.02em; }
+.title small { font-family:var(--body); font-size:14px; font-weight:500; color:var(--fg2); margin-left:10px; letter-spacing:0; }
 .value { display:flex; align-items:baseline; gap:12px; margin-top:12px; }
-.value .num { font-size:30px; font-weight:700; letter-spacing:-.02em; }
+.value .num { font-family:var(--display); font-size:30px; font-weight:700; letter-spacing:-.02em; }
 .value .chg { font-size:17px; font-weight:600; }
-.value .when { font-size:14px; color:var(--ink2); }
+.value .when { font-size:14px; color:var(--fg2); }
 .chip { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; padding:5px 11px;
-        border-radius:999px; background:rgba(255,181,71,.14); color:var(--accent); margin-top:10px; }
-.pills { display:flex; gap:4px; background:rgba(255,255,255,.06); padding:4px; border-radius:999px; }
-.pills button { font:inherit; font-size:13px; font-weight:600; color:var(--ink2); background:transparent; border:0;
+        border-radius:999px; border:1px solid rgba(10,133,212,.3); background:rgba(10,133,212,.07); color:var(--cyan); margin-top:10px; }
+.pills { display:flex; gap:4px; background:var(--soft); border:1px solid var(--line); padding:3px; border-radius:999px; }
+.pills button { font:inherit; font-size:13px; font-weight:600; color:var(--fg2); background:transparent; border:0;
                 padding:7px 14px; border-radius:999px; cursor:pointer; transition:background .15s,color .15s; }
-.pills button:hover { color:#fff; }
-.pills button.on { background:rgba(255,255,255,.16); color:#fff; }
+.pills button:hover { color:var(--fg); }
+.pills button.on { background:var(--navy); color:var(--on-acc); }
 .bar2 { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:20px 0 8px; flex-wrap:wrap; }
 svg { display:block; width:100%; overflow:visible; }
-.axis { font-size:12px; fill:var(--ink3); }
-.legend { display:flex; gap:18px; font-size:12px; color:var(--ink2); margin:4px 0 0; }
+.axis { font-size:12px; fill:var(--mute); }
+.legend { display:flex; gap:18px; font-size:12px; color:var(--fg2); margin:4px 0 0; }
 .legend i { display:inline-block; width:16px; height:0; border-top:2.5px solid; vertical-align:middle; margin-right:6px; }
-.tip { position:absolute; pointer-events:none; background:#fff; color:#111827; border-radius:12px; padding:10px 12px;
-       font-size:12px; box-shadow:0 10px 25px rgba(0,0,0,.25); min-width:150px; opacity:0; transition:opacity .1s; }
+.tip { position:absolute; pointer-events:none; background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:12px; padding:10px 12px;
+       font-size:12px; box-shadow:var(--shadow-lg); min-width:150px; opacity:0; transition:opacity .1s; }
 .tip b { font-size:13px; } .tip .row { display:flex; justify-content:space-between; gap:14px; margin-top:4px; }
 .tip .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
 .stats { display:grid; grid-template-columns:repeat(3,1fr); margin-top:18px; border-top:1px solid var(--line); }
 .stat { display:flex; justify-content:space-between; padding:11px 4px; border-bottom:1px solid var(--line); font-size:14px; }
 .stats .col + .col .stat { padding-left:22px; } .stats .col:not(:last-child) { border-right:1px solid var(--line); }
 .stats .col:not(:last-child) .stat { padding-right:22px; }
-.stat span:first-child { color:var(--ink2); } .stat span:last-child { font-weight:600; }
+.stat span:first-child { color:var(--fg2); } .stat span:last-child { font-weight:600; }
 .wrap { position:relative; }
 </style></head>
 <body><div class="card">
@@ -96,13 +99,16 @@ svg { display:block; width:100%; overflow:visible; }
     <div class="pills" id="levels"></div>
     <div class="pills" id="ranges"></div>
   </div>
-  <div class="legend"><span><i style="border-color:var(--accent)"></i><span id="lgOrders">Orders</span></span>
-    <span><i style="border-color:rgba(255,255,255,.75);border-top-style:dashed"></i>Customer demand</span>
-    <span style="margin-left:auto;color:var(--ink3)">Bars = customer demand per week</span></div>
+  <div class="legend"><span><i style="border-color:var(--blue)"></i><span id="lgOrders">Orders</span></span>
+    <span><i style="border-color:var(--mute);border-top-style:dashed"></i>Customer demand</span>
+    <span style="margin-left:auto;color:var(--mute)">Bars = customer demand per week</span></div>
   <div class="wrap" id="wrap"><svg id="chart"></svg><div class="tip" id="tip"></div></div>
   <div class="stats" id="stats"></div>
 </div>
 <script>
+// Follow the moon button of the page
+const page = parent.document.documentElement, follow = () => { document.documentElement.dataset.theme = page.dataset.theme || "light"; };
+follow(); new MutationObserver(follow).observe(page, { attributeFilter: ["data-theme"] });
 const P = __PAYLOAD__;
 const RANGES = [["3M",13],["6M",26],["1Y",52],["2Y",104]];
 let state = { product:P.product, level:P.level, range:104, position:P.position };
@@ -139,7 +145,7 @@ function render() {
   const last = orders[orders.length-1], prev = orders[orders.length-2], d = last - prev, pct = prev ? d/prev*100 : 0;
   $("num").textContent = fmt(last);
   $("chg").textContent = (d >= 0 ? "+" : "") + fmt(d) + " (" + (d >= 0 ? "+" : "") + pct.toFixed(1) + "%)";
-  $("chg").style.color = d >= 0 ? "var(--up)" : "var(--down)";
+  $("chg").style.color = d >= 0 ? "var(--ok-t)" : "var(--bad-t)";
   const swing = variance(orders) / variance(demand);
   $("chip").textContent = isCust ? "Reference: what customers really buy"
                                  : `Swings ${swing.toFixed(1)}× more than customer demand`;
@@ -160,10 +166,10 @@ function draw(orders, demand, from, isCust) {
   const vy = v => top + mainH + gap + volH - v / vmax * volH;
 
   const line = arr => arr.map((v,i) => (i ? "L" : "M") + x(i).toFixed(1) + "," + y(v).toFixed(1)).join("");
-  const color = isCust ? "#ffffff" : "var(--accent)";
-  const stop = isCust ? "255,255,255" : "255,181,71";
+  const color = isCust ? "var(--cyan)" : "var(--blue)";
+  const stop = isCust ? "10,133,212" : "26,111,240";
   let s = `<defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="rgb(${stop})" stop-opacity=".5"/><stop offset=".7" stop-color="rgb(${stop})" stop-opacity=".08"/><stop offset="1" stop-color="rgb(${stop})" stop-opacity="0"/></linearGradient></defs>`;
+      <stop offset="0" stop-color="rgb(${stop})" stop-opacity=".16"/><stop offset=".7" stop-color="rgb(${stop})" stop-opacity=".04"/><stop offset="1" stop-color="rgb(${stop})" stop-opacity="0"/></linearGradient></defs>`;
 
   // grid + right axis
   const ticks = 4;
@@ -185,15 +191,15 @@ function draw(orders, demand, from, isCust) {
   }
   // volume bars (customer demand)
   const bw = Math.max(1.5, Math.min(10, plotW / n * 0.45));
-  demand.forEach((v,i) => { s += `<rect x="${Math.max(0, x(i) - bw/2)}" y="${vy(v)}" width="${bw}" height="${top + mainH + gap + volH - vy(v)}" rx="1" fill="rgba(255,255,255,.28)"/>`; });
+  demand.forEach((v,i) => { s += `<rect x="${Math.max(0, x(i) - bw/2)}" y="${vy(v)}" width="${bw}" height="${top + mainH + gap + volH - vy(v)}" rx="1" fill="var(--line2)"/>`; });
   // area + lines
   s += `<path d="${line(orders)} L${x(n-1)},${top+mainH} L${x(0)},${top+mainH} Z" fill="url(#fill)"/>`;
-  if (!isCust) s += `<path d="${line(demand)}" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="1.6" stroke-dasharray="4 4"/>`;
+  if (!isCust) s += `<path d="${line(demand)}" fill="none" stroke="var(--mute)" stroke-width="1.6" stroke-dasharray="4 4"/>`;
   s += `<path d="${line(orders)}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
-  s += `<circle cx="${x(n-1)}" cy="${y(orders[n-1])}" r="4.5" fill="${color}" stroke="#14284b" stroke-width="2"/>`;
+  s += `<circle cx="${x(n-1)}" cy="${y(orders[n-1])}" r="4.5" fill="${color}" stroke="var(--card)" stroke-width="2"/>`;
   // hover layer
-  s += `<g id="hover" style="display:none"><line id="hx" y1="${top}" y2="${top+mainH+gap+volH}" stroke="rgba(255,255,255,.45)" stroke-dasharray="3 3"/>
-        <circle id="hd" r="5" fill="${color}" stroke="#fff" stroke-width="2"/></g>
+  s += `<g id="hover" style="display:none"><line id="hx" y1="${top}" y2="${top+mainH+gap+volH}" stroke="var(--mute)" stroke-dasharray="3 3"/>
+        <circle id="hd" r="5" fill="${color}" stroke="var(--card)" stroke-width="2"/></g>
         <rect id="hit" x="0" y="0" width="${plotW}" height="${H}" fill="transparent"/>`;
   svg.innerHTML = s;
 
@@ -205,8 +211,8 @@ function draw(orders, demand, from, isCust) {
     const hd = svg.querySelector("#hd"); hd.setAttribute("cx", x(i)); hd.setAttribute("cy", y(orders[i]));
     const dt = dateOf(from + i);
     tip.innerHTML = `<b>Week of ${dt.getDate()} ${MONTHS[dt.getMonth()]} ${dt.getFullYear()}</b>` +
-      (isCust ? "" : `<div class="row"><span><span class="dot" style="background:#ffb547"></span>${state.level}</span><b>${fmt(orders[i])}</b></div>`) +
-      `<div class="row"><span><span class="dot" style="background:#9aa1ad"></span>Customer demand</span><b>${fmt(demand[i])}</b></div>`;
+      (isCust ? "" : `<div class="row"><span><span class="dot" style="background:var(--blue)"></span>${state.level}</span><b>${fmt(orders[i])}</b></div>`) +
+      `<div class="row"><span><span class="dot" style="background:var(--mute)"></span>Customer demand</span><b>${fmt(demand[i])}</b></div>`;
     const px = x(i) * r.width / W, flip = px > r.width * 0.7;
     tip.style.left = (flip ? px - tip.offsetWidth - 14 : px + 14) + "px";
     tip.style.top = (y(orders[i]) * r.height / H - 30) + "px"; tip.style.opacity = 1;
