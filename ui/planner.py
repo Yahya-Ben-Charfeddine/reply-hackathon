@@ -24,7 +24,7 @@ CSS = """
 .st-key-question_box [data-testid="stChatInput"] > div { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); }
 .ask { margin: 18px 0 10px auto; width: fit-content; max-width: 80%; background: var(--navy); color: var(--on-acc);
        padding: 12px 18px; border-radius: 18px 18px 4px 18px; font-size: 15px; animation: msg-in .3s ease-out; }
-.from-alert { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin: -4px 0 8px auto; max-width: 80%;
+.from-alert { display: flex; justify-content: flex-end; align-items: flex-start; gap: 6px; margin: -4px 0 8px auto; max-width: 80%;
               font-size: 12px; color: var(--mute); text-align: right; }
 .understood { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; font-size: 14px; color: var(--mute); }
 .msg { display: flex; gap: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 16px;
@@ -97,7 +97,7 @@ def alert_question(alert: Alert, product_names: dict, supplier_names: dict) -> s
 def show_trigger(trigger: str | Alert, product_names: dict, supplier_names: dict) -> None:
     if isinstance(trigger, Alert):
         html(f'<div class="ask">{escape(alert_question(trigger, product_names, supplier_names))}</div>'
-             f'<div class="from-alert">{icon("alert", 14)}<span>From the alert: {escape(trigger.reason)}</span></div>')
+             f'<div class="from-alert"><span>{icon("alert", 14)} From the alert: {escape(trigger.reason)}</span></div>')
     else:
         html(f'<div class="ask">{escape(trigger)}</div>')
 
