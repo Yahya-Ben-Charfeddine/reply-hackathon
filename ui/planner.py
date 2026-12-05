@@ -21,7 +21,9 @@ AGENTS = {  # agent -> (name on the page, icon)
 
 CSS = """
 <style>
-.st-key-question_box [data-testid="stChatInput"] > div { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); }
+.st-key-question_box [data-testid="stChatInput"] > div { background: var(--card); border-radius: 16px; box-shadow: var(--shadow);
+                                                      border-color: var(--line) !important; }  /* no blue frame when typing */
+.st-key-question_box textarea:focus-visible { outline: none !important; }  /* no second box inside */
 .ask { margin: 18px 0 10px auto; width: fit-content; max-width: 80%; background: var(--navy); color: var(--on-acc);
        padding: 12px 18px; border-radius: 18px 18px 4px 18px; font-size: 15px; animation: msg-in .3s ease-out; }
 .from-alert { display: flex; justify-content: flex-end; align-items: flex-start; gap: 6px; margin: -4px 0 8px auto; max-width: 80%;
