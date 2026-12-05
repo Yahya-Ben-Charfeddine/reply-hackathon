@@ -91,3 +91,16 @@ def compare(scenario: Scenario) -> dict:
             "Order shocks (ours)": s_c[0],
         })
     return {"base": base, "coord": coord, "metrics": rows, "products": pd.DataFrame(per_product)}
+
+
+def level_swings(scenario: Scenario, policy: str = "coordinated") -> dict:
+    """Order swing per level (variance of its orders / variance of customer demand), averaged over the products.
+
+    {"distributor": 1.44, "manufacturer": 2.49}  -- used by the 3D scene on Home (ui/scene3d.py)
+    """
+    _, traces = simulate_detail(scenario, policy=policy)
+    out = {}
+    for column, level in (("DistributorOrders", "distributor"), ("ManufacturerOrders", "manufacturer")):
+        ratios = [t[column].var() / t.CustomerDemand.var() for t in traces.values() if t.CustomerDemand.var() > 0]
+        out[level] = round(float(sum(ratios) / len(ratios)), 2)
+    return out

@@ -21,6 +21,7 @@ apply_style("Home")  # must be the first Streamlit call
 from tools.interfaces import load_tables  # noqa: E402
 from tools.supplier_risk import supplier_alerts, supplier_risk  # noqa: E402
 from ui.live_mode import live_mode  # noqa: E402
+from ui.scene3d import scene3d  # noqa: E402
 YEAR = 52  # weeks
 STATUS = {  # risk of the Inventory agent -> (text, colour)
     "HIGH": ("Runs out soon", "bad"),
@@ -70,8 +71,8 @@ page_header("Control tower", "Supply chain today", "What needs your attention th
             (f"Week of {week:%d %b %Y}", f"{len(products)} products", f"{len(suppliers)} suppliers"))
 
 with st.container(key="card_live"):
-    shown = live_mode()  # Play: the last weeks as the system saw them, until the alert fires
-if shown:
+    scene3d(swings, suppliers, f"{week:%d %b %Y}")  # the chain in 3D; turns red with the replay
+    shown = live_mode()  # Play: the last weeks as the system saw them, until the alert firesif shown:
     supplier = shown["supplier"]
     with st.container(key=f"alert_{supplier['Supplier']}", horizontal=True, vertical_alignment="center"):
         html(f'''<div class="notice" role="status">{icon("alert", 18)}<div><b>{supplier["SupplierName"]} is getting slower.</b>

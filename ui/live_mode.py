@@ -70,6 +70,7 @@ export default function ({ parentElement, data, setStateValue }) {
 
   const draw = i => {
     const f = frames[i];
+    window.dispatchEvent(new CustomEvent("live-week", { detail: f }));  // the 3D scene on Home listens
     $(".live-week").textContent = "Week of " + f.week;
     steps().forEach((el, k) => { el.className = k > i ? "" : (frames[k].alert ? "hit" : "on"); });
     f.rows.forEach(r => {
