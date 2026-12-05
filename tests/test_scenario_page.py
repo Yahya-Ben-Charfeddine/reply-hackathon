@@ -8,13 +8,13 @@ from streamlit.testing.v1 import AppTest
 from agents import parser
 from contracts.models import Scenario
 
-PAGE = str(Path(__file__).resolve().parents[1] / "app" / "pages" / "3_Scenario.py")
+HOME = str(Path(__file__).resolve().parents[1] / "app" / "Home.py")
 
 
 @pytest.fixture
 def page(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
-    return AppTest.from_file(PAGE, default_timeout=120).run()
+    return AppTest.from_file(HOME, default_timeout=120).run().switch_page("pages/3_Scenario.py").run()
 
 
 def _ask(page, monkeypatch, scenario):
@@ -33,6 +33,17 @@ def test_question_shows_agents_and_plans(page, monkeypatch):
 
     page.run()  # the answer stays on the page after a rerun
     assert "Recommended plan" in "\n".join(m.value for m in page.markdown)
+
+
+def test_alert_on_home_starts_the_agents(monkeypatch):
+    monkeypatch.setattr(parser, "ask_claude", lambda question: pytest.fail("an alert needs no question"))
+    page = AppTest.from_file(HOME, default_timeout=120).run()
+    page.button(key="solve_SUP-100").click().run()  # one click: opens the Scenario page and starts
+    assert not page.exception
+    text = "\n".join(m.value for m in page.markdown)
+    for expected in ["Alert.", "Planning for", "SUP-100", "3 weeks late", "Demand agent", "Recommended plan"]:
+        assert expected in text
+    assert "alert" not in page.session_state  # it starts only once
 
 
 def test_vague_question_shows_the_hint(page, monkeypatch):

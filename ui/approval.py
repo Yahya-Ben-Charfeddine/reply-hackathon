@@ -17,12 +17,17 @@ QUANTITY = {"Quantity": st.column_config.NumberColumn(format="localized")}  # 43
 
 CSS = """
 <style>
-.decide { font-size: 20px; font-weight: 700; color: #111827; margin-top: 10px; }
-.decide-info { font-size: 14px; line-height: 1.5; color: #4b5563; margin-bottom: 10px; }
-.decide-info .low { color: #b42318; font-weight: 600; }
-.approved { display: flex; gap: 14px; align-items: center; background: #e9f7f1; border: 1px solid #b9e3d1; border-radius: 16px;
-            padding: 16px 20px; margin: 10px 0; color: #0b4f3c; font-size: 14px; line-height: 1.5; }
-.approved b { display: block; font-size: 17px; }
+.decide { font-family: var(--display); font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.decide-info { font-size: 14px; line-height: 1.5; color: var(--fg2); margin-bottom: 10px; }
+.decide-info .low { color: var(--bad-t); font-weight: 600; }
+.approved { margin: 4px 0 10px; align-items: center; font-weight: 400; }
+.approved b { display: block; font-family: var(--display); font-size: 18px; }
+/* The plans as cards to choose from */
+.st-key-chosen_plan [role="radiogroup"] { gap: 10px; }
+.st-key-chosen_plan label { border: 1px solid var(--line2); border-radius: 12px; padding: 10px 14px !important; margin: 0 !important; background: var(--card); cursor: pointer;
+                            transition: border-color .15s ease, background .15s ease; }
+.st-key-chosen_plan label:hover { border-color: var(--cyan); }
+.st-key-chosen_plan label:has(input:checked) { border-color: var(--cyan); background: rgba(10,133,212,.06); }
 </style>
 """
 
@@ -63,6 +68,11 @@ def show_decision(result: CoordinatorResult, product_names: dict, supplier_names
         _show_approved(*st.session_state["approved"], product_names, supplier_names)
         return
 
+    with st.container(key="card_decision"):
+        _choose(result, target)
+
+
+def _choose(result: CoordinatorResult, target: int) -> None:
     html('<div class="decide">Your decision</div>')
     plans = {option.name: option for option in result.options}
     name = st.radio("Choose a plan", list(plans), index=list(plans).index(result.recommended), horizontal=True,
@@ -92,7 +102,7 @@ def _show_approved(plan: PlanOption, answer: dict | None, product_names: dict, s
         text += " It needs no extra orders, so nothing was sent to SAP."
     if built:
         text += f" Please tell your plant to build the {built:,} extra units. This is not sent to SAP."
-    html(f'<div class="approved" role="status">{icon("check", 26, "#0a7d5f")}<div><b>{escape(title)}</b>{escape(text)}</div></div>')
+    html(f'<div class="notice ok approved" role="status">{icon("check", 26)}<div><b>{escape(title)}</b>{escape(text)}</div></div>')
     if answer:
         with st.expander("What was ordered"):
             st.dataframe([{"Order week": a.week, "Product": product_names.get(a.product, a.product), "Quantity": a.quantity,

@@ -1,10 +1,55 @@
+# The look comes from the mAIkers UI skill (.claude/skills/skill-ui). Same colours as ui/tokens.css.
+
+[server]
+enableStaticServing = true          # serves app/static: our own fonts and logo, nothing comes from the internet
+
+[client]
+showSidebarNavigation = false       # ui/style.py draws the menu with groups
+
 [theme]
-base = "light"
-primaryColor = "#14284b"
-backgroundColor = "#f6f7f9"
-secondaryBackgroundColor = "#eef1f6"
-textColor = "#111827"
-font = "sans serif"
+font = "'Inter Variable', system-ui, sans-serif"
+headingFont = "'Outfit Variable', system-ui, sans-serif"
+baseRadius = "12px"
+buttonRadius = "full"
+
+# The moon button (ui/theme.py) switches between these two
+[theme.light]
+primaryColor = "#1a6ff0"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f7fc"
+textColor = "#0b1b33"
+linkColor = "#0a85d4"
+borderColor = "#e2e9f2"
+dataframeHeaderBackgroundColor = "#f3f7fc"
+dataframeBorderColor = "#e2e9f2"
+
+[theme.light.sidebar]
+backgroundColor = "#ffffff"
+
+[theme.dark]
+primaryColor = "#5b9bff"
+backgroundColor = "#12203a"
+secondaryBackgroundColor = "#1a2b49"
+textColor = "#eaf1fb"
+linkColor = "#4db4f2"
+borderColor = "#263a5e"
+dataframeHeaderBackgroundColor = "#1a2b49"
+dataframeBorderColor = "#263a5e"
+
+[theme.dark.sidebar]
+backgroundColor = "#0f1b32"
+
+[[theme.fontFaces]]
+family = "Inter Variable"
+url = "app/static/fonts/inter-latin-wght-normal.woff2"
+style = "normal"
+weight = "100 900"
+
+[[theme.fontFaces]]
+family = "Outfit Variable"
+url = "app/static/fonts/outfit-latin-wght-normal.woff2"
+style = "normal"
+weight = "100 900"
 
 [browser]
 gatherUsageStats = false
