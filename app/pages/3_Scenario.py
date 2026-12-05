@@ -18,7 +18,7 @@ from ui.warmup import wait_for_agents  # noqa: E402
 apply_style("Scenario")  # must be the first Streamlit call
 
 page_header("Plan", "Ask the agents", "Ask what happens if demand changes or a supplier is late. "
-            "The agents work out plans, the simulation tests them, and you decide.", ("4 agents", "26 weeks simulated", "You approve"))
+            "The agents work out plans, the digital twin tests them, and you decide.", ("5 agents", "26 weeks simulated", "You approve"))
 
 with loading("Waking up the agents", at_least=1.2):  # always seen on the first visit; longer right after the app starts
     wait_for_agents()
@@ -42,12 +42,12 @@ EXAMPLES = [
 # After this step ... the planner reads this while waiting
 NEXT = {
     "start": "Reading your question",
-    "parser": "The Demand agent is forecasting",
-    "demand": "The Inventory agent is checking the stock",
-    "inventory": "The Procurement agent is looking for suppliers",
-    "procurement": "The Production agent is checking the plant",
-    "production": "Testing the plans, week by week",
-    "plan_builder": "The Coordinator is comparing the plans",
+    "parser": "The Demand Intelligence Agent is forecasting",
+    "demand": "The Inventory Agent is checking the stock",
+    "inventory": "The Supplier Agent is looking for suppliers",
+    "procurement": "The Planning Agent is checking the plant",
+    "production": "Testing the plans in the digital twin, week by week",
+    "plan_builder": "The Coordinating Agent is comparing the plans",
 }
 tables = load_tables()
 PRODUCT_NAMES = planner.short_names(tables["products"])
