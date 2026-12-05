@@ -20,7 +20,7 @@ apply_style("Home")  # must be the first Streamlit call
 
 from tools.interfaces import load_tables  # noqa: E402
 from tools.supplier_risk import supplier_alerts, supplier_risk  # noqa: E402
-
+from ui.live_mode import live_mode  # noqa: E402
 YEAR = 52  # weeks
 STATUS = {  # risk of the Inventory agent -> (text, colour)
     "HIGH": ("Runs out soon", "bad"),
@@ -69,15 +69,16 @@ slow = [s for s in suppliers if s["RiskLevel"] == "HIGH"]
 page_header("Control tower", "Supply chain today", "What needs your attention this week, before small swings turn into big costs.",
             (f"Week of {week:%d %b %Y}", f"{len(products)} products", f"{len(suppliers)} suppliers"))
 
-alerts = {alert.scenario.delayed_supplier: alert for alert in supplier_alerts()}
-for supplier in slow:
+with st.container(key="card_live"):
+    shown = live_mode()  # Play: the last weeks as the system saw them, until the alert fires
+if shown:
+    supplier = shown["supplier"]
     with st.container(key=f"alert_{supplier['Supplier']}", horizontal=True, vertical_alignment="center"):
         html(f'''<div class="notice" role="status">{icon("alert", 18)}<div><b>{supplier["SupplierName"]} is getting slower.</b>
         Deliveries are {supplier["RecentAvgDelayWeeks"]:.1f} weeks late on average, normally {supplier["NormalAvgDelayWeeks"]:.1f}.</div></div>''')
         if st.button("Find a solution", key=f"solve_{supplier['Supplier']}", type="primary"):
-            st.session_state["alert"] = alerts[supplier["Supplier"]]  # the Scenario page starts the agents with it
+            st.session_state["alert"] = shown["alert"]  # the Scenario page starts the agents with it
             st.switch_page("pages/3_Scenario.py")
-
 key_figures = st.empty()
 
 
