@@ -181,7 +181,7 @@ def show_recommendation(result: CoordinatorResult, product_names: dict) -> None:
         ("Total cost", _euros(cost(plan)), _euros(cost(today))),
         ("Order swings", f"{plan.bullwhip_ratio:.1f}×", f"{today.bullwhip_ratio:.1f}×"),
     ]
-    tiles = "".join(f'<div><span>{label}</span><span class="big">{count_up(new)}</span><span>today {old}</span></div>' for label, new, old in numbers)
+    tiles = "".join(f'<div><span>{label}</span><span class="big">{count_up(new)}</span><span>old way {old}</span></div>' for label, new, old in numbers)
     html(f'<div class="advice"><div><div class="small">Recommended plan{tag}</div>'
          f'<div class="name">{escape(result.recommended)}</div><div class="text">{text}</div></div>'
          f'<div class="tiles">{tiles}</div></div>')
@@ -194,7 +194,7 @@ def show_plans(result: CoordinatorResult, target: int) -> None:
                 f'<td class="r">{kpis.stockout_units:,}</td><td class="r">€{kpis.inventory_cost_eur:,.0f}</td>'
                 f'<td class="r">€{kpis.purchase_cost_eur:,.0f}</td><td class="r">{kpis.bullwhip_ratio:.1f}×</td></tr>')
 
-    rows = row("Today's way of ordering", result.baseline, "old")
+    rows = row("Old way of ordering", result.baseline, "old", note="today's ordering rules, played through this scenario")
     for option in result.options:
         best = option.name == result.recommended
         rows += row(option.name, option.kpis, "best" if best else "", '<span class="pill p-ok">Recommended</span>' if best else "",
