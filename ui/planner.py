@@ -8,6 +8,8 @@ from datetime import date
 from html import escape
 
 from contracts.models import Alert, CoordinatorResult, Kpis, Scenario
+import streamlit as st
+
 from ui.style import count_up, html, icon
 
 AGENTS = {  # agent -> (name on the page, icon)
@@ -22,6 +24,8 @@ CSS = """
 .st-key-question_box [data-testid="stChatInput"] > div { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); }
 .ask { margin: 18px 0 10px auto; width: fit-content; max-width: 80%; background: var(--navy); color: var(--on-acc);
        padding: 12px 18px; border-radius: 18px 18px 4px 18px; font-size: 15px; animation: msg-in .3s ease-out; }
+.from-alert { display: flex; justify-content: flex-end; align-items: flex-start; gap: 6px; margin: -4px 0 8px auto; max-width: 80%;
+              font-size: 12px; color: var(--mute); text-align: right; }
 .understood { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; font-size: 14px; color: var(--mute); }
 .msg { display: flex; gap: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 16px;
        margin-bottom: 8px; box-shadow: var(--shadow); animation: msg-in .3s ease-out; }
@@ -77,11 +81,51 @@ def _text(text: str) -> tuple[str, str]:
     return escape(text), ""
 
 
-def show_trigger(trigger: str | Alert) -> None:
+def _and(parts: list[str]) -> str:
+    return ", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else "".join(parts)
+
+
+def alert_question(alert: Alert, product_names: dict, supplier_names: dict) -> str:
+    """The alert as the question a planner would type. Written from the alert's values, never read by Claude."""
+    s = alert.scenario
+    supplier = supplier_names.get(s.delayed_supplier, s.delayed_supplier)
+    products = _and([product_names.get(p, p) for p in s.products])
+    text = f"What if {supplier} ({s.delayed_supplier}) is {s.supplier_delay_weeks} weeks late"
+    return text + (f" for {products}?" if products else "?")
+
+
+def show_trigger(trigger: str | Alert, product_names: dict, supplier_names: dict) -> None:
     if isinstance(trigger, Alert):
-        html(f'<div class="notice round" role="status">{icon("alert", 18)}<div><b>Alert.</b> {escape(trigger.reason)}</div></div>')
+        html(f'<div class="ask">{escape(alert_question(trigger, product_names, supplier_names))}</div>'
+             f'<div class="from-alert"><span>{icon("alert", 14)} From the alert: {escape(trigger.reason)}</span></div>')
     else:
         html(f'<div class="ask">{escape(trigger)}</div>')
+
+
+_TYPE_JS = """
+export default function ({ parentElement, data }) {
+  if (parentElement.dataset.typed) return;  // Streamlit calls this again after every rerun: type only once
+  parentElement.dataset.typed = "1";
+  const box = document.querySelector('[data-testid="stChatInputTextArea"]');
+  if (!box) return;
+  const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+  const write = text => { setValue.call(box, text); box.dispatchEvent(new Event("input", { bubbles: true })); };
+  let shown = 0;
+  const timer = setInterval(() => {
+    shown += 1;
+    write(data.text.slice(0, shown));
+    if (shown >= data.text.length) { clearInterval(timer); setTimeout(() => write(""), data.pause_ms); }  // "sent"
+  }, data.letter_ms);
+}
+"""
+_type_component = st.components.v2.component("type_question", html="<span></span>", js=_TYPE_JS, isolate_styles=False)
+LETTER_MS, PAUSE_MS = 28, 450
+
+
+def type_question(text: str) -> int:
+    """Types the text into the question box like a person, then clears it. Returns how long that takes (ms)."""
+    _type_component(data={"text": text, "letter_ms": LETTER_MS, "pause_ms": PAUSE_MS}, key="type_question")
+    return len(text) * LETTER_MS + PAUSE_MS
 
 
 def show_scenario(scenario: Scenario, product_names: dict, supplier_names: dict, label: str = "I understood") -> None:

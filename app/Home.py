@@ -72,7 +72,8 @@ page_header("Control tower", "Supply chain today", "What needs your attention th
 
 with st.container(key="card_live"):
     scene3d(swings, suppliers, f"{week:%d %b %Y}")  # the chain in 3D; turns red with the replay
-    shown = live_mode()  # Play: the last weeks as the system saw them, until the alert firesif shown:
+    shown = live_mode()  # Play: the last weeks as the system saw them, until the alert fires
+if shown:  # None while the replay shows a calm week
     supplier = shown["supplier"]
     with st.container(key=f"alert_{supplier['Supplier']}", horizontal=True, vertical_alignment="center"):
         html(f'''<div class="notice" role="status">{icon("alert", 18)}<div><b>{supplier["SupplierName"]} is getting slower.</b>

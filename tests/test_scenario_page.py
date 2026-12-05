@@ -41,7 +41,8 @@ def test_alert_on_home_starts_the_agents(monkeypatch):
     page.button(key="solve_SUP-100").click().run()  # one click: opens the Scenario page and starts
     assert not page.exception
     text = "\n".join(m.value for m in page.markdown)
-    for expected in ["Alert.", "Planning for", "SUP-100", "3 weeks late", "Demand agent", "Recommended plan"]:
+    for expected in ["What if Rheinkalk Rohstoffe GmbH (SUP-100) is 3 weeks late for Adhesive, Cement and Insulation?",
+                     "From the alert", "Planning for", "Demand agent", "Recommended plan"]:
         assert expected in text
     assert "alert" not in page.session_state  # it starts only once
 
@@ -96,11 +97,27 @@ def test_approve_creates_one_purchase_request(page, monkeypatch, practice_sap):
     assert page.button(key="approve")  # a new answer can be approved again
 
 
-def test_a_plan_from_the_own_plant_is_not_sent_to_sap(page, monkeypatch, practice_sap):
+def test_the_plant_is_told_and_only_the_calm_orders_go_to_sap(page, monkeypatch, practice_sap):
     _ask(page, monkeypatch, Scenario(products=["CEM-1001"], delayed_supplier="SUP-100", supplier_delay_weeks=4))
     text = _choose_and_approve(page, "Pre-build")
-    assert "nothing was sent to SAP" in text and "tell your plant" in text
-    assert practice_sap._load_prs() == []
+    assert "created" in text and "tell your plant" in text
+    [request] = practice_sap._load_prs()
+    assert {item["Material"] for item in request["to_PurchaseReqnItem"]["results"]} == {"CEM-1001"}
+
+
+def test_calm_orders_come_from_the_simulation():
+    from contracts.models import Kpis, PlanOption
+    from tools.simulation import simulate_detail
+    from ui.approval import calm_orders
+
+    scenario = Scenario(products=["CEM-1001", "ADH-1007"], delayed_supplier="SUP-100", supplier_delay_weeks=2)
+    plan = PlanOption(name="Coordinated ordering only", actions=[], tradeoffs="",
+                      kpis=Kpis(service_level_pct=100, stockout_units=0, avg_inventory_units=0, inventory_cost_eur=0,
+                                purchase_cost_eur=0, bullwhip_ratio=1))
+    traces = simulate_detail(scenario, [], "coordinated")[1]
+    orders = calm_orders(plan, scenario)
+    assert orders and all(o.supplier == "SUP-100" and o.week == traces[o.product].WeekStart.iloc[0] for o in orders)
+    assert [o.quantity for o in orders] == [int(traces[o.product].ManufacturerOrders.iloc[0]) for o in orders]
 
 
 def test_a_failed_request_is_not_shown_as_approved(page, monkeypatch, practice_sap):
