@@ -89,7 +89,11 @@ def answer(question: str | Alert) -> None:
     """Start the agents with a typed question or an alert, and draw every step as soon as it is finished."""
     for old in ("answer", "approved", "chosen_plan"):
         st.session_state.pop(old, None)
-    planner.show_trigger(question)
+    if isinstance(question, Alert):  # the question types itself into the box, then the answer appears below
+        typing_ms = planner.type_question(planner.alert_question(question, PRODUCT_NAMES, SUPPLIER_NAMES))
+        st.markdown(f"<style>.st-key-answer_area {{ animation: msg-in .3s ease-out {typing_ms}ms both; }}</style>",
+                    unsafe_allow_html=True)
+    planner.show_trigger(question, PRODUCT_NAMES, SUPPLIER_NAMES)
     if isinstance(question, str) and not os.getenv("ANTHROPIC_API_KEY"):
         st.error("The question can't be read: ANTHROPIC_API_KEY is missing in the .env file.")
         return
@@ -125,7 +129,7 @@ def answer(question: str | Alert) -> None:
 
 def show_answer(question: str | Alert, steps: list) -> None:
     """The finished answer: result and decision first, the details folded below."""
-    planner.show_trigger(question)
+    planner.show_trigger(question, PRODUCT_NAMES, SUPPLIER_NAMES)
     show_step(*steps[0])
     result = steps[-1][1]["result"]
     show_result(result)
@@ -149,7 +153,7 @@ question = question or st.session_state.pop("alert", None)  # "Find a solution" 
 area = st.empty()
 if question:
     time.sleep(0.1)  # gives the browser time to remove the old answer before the new one starts
-with area.container():
+with area.container(key="answer_area"):
     if question:
         answer(question)
     elif "answer" in st.session_state:

@@ -1,14 +1,17 @@
 """The last step on the Scenario page: the planner chooses a plan and approves it.
 
-Orders go to our practice SAP as one purchase request. Nothing is sent before the click.
+Every plan was tested with coordinated weekly ordering plus its extra actions. So approving sends
+next week's calm orders from that test, plus the plan's extra orders, to our practice SAP as one
+purchase request. Nothing is sent before the click.
 """
 
 import logging
 from html import escape
 
+import pandas as pd
 import streamlit as st
 
-from contracts.models import ActionType, CoordinatorResult, PlanOption
+from contracts.models import Action, ActionType, CoordinatorResult, PlanOption, Scenario
 from ui.style import html, icon, loading
 
 ORDERS = (ActionType.PURCHASE, ActionType.SWITCH_SUPPLIER, ActionType.EXPEDITE)
@@ -36,27 +39,47 @@ def _count(number: int, word: str) -> str:
     return f"{number:,} {word}{'' if number == 1 else 's'}"
 
 
-def describe(plan: PlanOption) -> str:
+def calm_orders(plan: PlanOption, scenario: Scenario) -> list[Action]:
+    """Next week's orders of the coordinated ordering, from the same simulation that tested the plan."""
+    from tools.interfaces import load_tables
+    from tools.simulation import simulate_detail
+
+    suppliers = load_tables()["suppliers"]
+    main = suppliers[suppliers.IsMainSupplier.astype(bool)].set_index("Product").Supplier.to_dict()
+    orders = []
+    for product, trace in simulate_detail(scenario, plan.actions, "coordinated")[1].items():
+        quantity = int(trace.ManufacturerOrders.iloc[0])
+        if quantity > 0:
+            orders.append(Action(type=ActionType.PURCHASE, product=product, week=pd.Timestamp(trace.WeekStart.iloc[0]).date(),
+                                 quantity=quantity, supplier=main.get(product)))
+    return orders
+
+
+def orders_to_send(plan: PlanOption, scenario: Scenario) -> list[Action]:
+    return calm_orders(plan, scenario) + [a for a in plan.actions if a.type in ORDERS]
+
+
+def describe(plan: PlanOption, scenario: Scenario) -> str:
     """What the planner says yes to, in one line."""
-    orders = [a for a in plan.actions if a.type in ORDERS]
+    calm = calm_orders(plan, scenario)
+    extra = [a for a in plan.actions if a.type in ORDERS]
     built = sum(a.quantity for a in plan.actions if a.type in PRODUCTION)
     parts = []
-    if orders:
-        suppliers = len({a.supplier for a in orders})
-        parts.append(f"{_count(len(orders), 'order')} to {_count(suppliers, 'supplier')}, sent to SAP")
-    if built:
-        parts.append(f"{built:,} extra units from your own plant")
-    return " · ".join(parts) or "No extra orders, only the coordinated weekly ordering"
+    if calm:
+        parts.append(f"{_count(len(calm), 'calm order')} for next week")
+    if extra:
+        parts.append(f"{_count(len(extra), 'extra order')} to {_count(len({a.supplier for a in extra}), 'supplier')}")
+    text = " + ".join(parts).capitalize() + ", sent to SAP" if parts else "Nothing to order next week"
+    return text + (f" · {built:,} extra units from your own plant" if built else "")
 
 
-def send_to_sap(plan: PlanOption) -> dict | None:
-    """One purchase request with all orders of the plan. None: the plan buys nothing extra."""
-    orders = [a for a in plan.actions if a.type in ORDERS]
+def send_to_sap(orders: list[Action], plan_name: str) -> dict | None:
+    """One purchase request with all orders. None: there is nothing to order."""
     if not orders:
         return None
     from sap_mock import client  # ui/warmup.py has usually loaded it already
     try:
-        return client.get_client().create_purchase_requisition(orders, f"AI plan: {plan.name}"[:40])  # SAP allows 40 characters
+        return client.get_client().create_purchase_requisition(orders, f"AI plan: {plan_name}"[:40])  # SAP allows 40 characters
     except Exception:
         client._client = None  # connect again on the next try
         raise
@@ -80,33 +103,35 @@ def _choose(result: CoordinatorResult, target: int) -> None:
     plan = plans[name]
     service = plan.kpis.service_level_pct
     low = f' · <span class="low">only {service}% on time, the target is {target}%</span>' if service < target else ""
-    html(f'<div class="decide-info">{escape(describe(plan))}{low}</div>')
+    html(f'<div class="decide-info">{escape(describe(plan, result.scenario))}{low}</div>')
 
     if st.button(f"Approve: {name}", type="primary", key="approve"):
         try:
             with loading("Sending the plan to SAP"):
-                answer = send_to_sap(plan)
+                orders = orders_to_send(plan, result.scenario)
+                answer = send_to_sap(orders, plan.name)
         except Exception:  # whatever goes wrong, the planner must know that nothing is confirmed
             logging.exception("The purchase request failed")
             st.error("SAP did not confirm the purchase request. Please try again.")
             return
-        st.session_state["approved"] = (plan, answer)  # an answer can be approved only once
+        st.session_state["approved"] = (plan, answer, orders)  # an answer can be approved only once
         st.rerun()
 
 
-def _show_approved(plan: PlanOption, answer: dict | None, product_names: dict, supplier_names: dict) -> None:
+def _show_approved(plan: PlanOption, answer: dict | None, orders: list[Action], product_names: dict, supplier_names: dict) -> None:
     built = sum(a.quantity for a in plan.actions if a.type in PRODUCTION)
     title = f"Purchase request {answer['PurchaseRequisition']} created" if answer else "Plan approved"
     text = f"You approved: {plan.name}."
     if not answer:
-        text += " It needs no extra orders, so nothing was sent to SAP."
+        text += " There is nothing to order next week, so nothing was sent to SAP."
     if built:
         text += f" Please tell your plant to build the {built:,} extra units. This is not sent to SAP."
     html(f'<div class="notice ok approved" role="status">{icon("check", 26)}<div><b>{escape(title)}</b>{escape(text)}</div></div>')
     if answer:
         with st.expander("What was ordered"):
             st.dataframe([{"Order week": a.week, "Product": product_names.get(a.product, a.product), "Quantity": a.quantity,
-                           "Supplier": supplier_names.get(a.supplier, a.supplier)} for a in plan.actions if a.type in ORDERS],
+                           "Supplier": supplier_names.get(a.supplier, a.supplier),
+                           "Why": "Extra order of the plan" if a in plan.actions else "Calm weekly order"} for a in orders],
                          hide_index=True, width="stretch", column_config=QUANTITY)
         with st.expander("The message sent to SAP (practice system)"):
             st.json(answer["payload"])
