@@ -57,17 +57,20 @@ TEMPLATES = {
 ROUND_2_TEMPLATES = {"Supplier + pre-build": supplier_and_pre_build}  # only if no plan was good enough
 
 
+NO_ACTIONS = "Coordinated ordering only"  # everyone plans on real demand, nothing extra is bought or produced
+
+
 def build_plans(scenario: Scenario, proposals: list[AgentProposal], templates: dict = TEMPLATES) -> list[PlanOption]:
     """Fill every template with the agents' actions and test each plan with simulate()."""
     proposed = [action for proposal in proposals for action in proposal.actions]
+    filled = {NO_ACTIONS: []} | {name: template(proposed) for name, template in templates.items()}
     plans = []
-    for name, template in templates.items():
-        actions = template(proposed)
-        if actions:
+    for name, actions in filled.items():
+        if actions or name == NO_ACTIONS:
             plans.append(PlanOption(
                 name=name,
                 actions=actions,
                 kpis=simulate(scenario, actions, policy="coordinated"),
-                tradeoffs="[stub]",  # Friday: written by Claude
+                tradeoffs="",  # written by the coordinator
             ))
     return plans

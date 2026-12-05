@@ -23,15 +23,19 @@ Usage (e.g. from the coordinator):
 
 from __future__ import annotations
 
+import json
 import math
 
 import pandas as pd
 
+from agents.explain import explain
+from agents.state import State
 from contracts.models import Action, ActionType, AgentName, AgentProposal, Scenario
 from tools.interfaces import load_tables, project_inventory
 from tools.inventory import product_params, safety_stock_details
 from tools.simulation import scenario_demand
 
+GOAL = "Deliver at least 95% of demand on time without piling up stock"
 HORIZON_WEEKS = 12
 OVERSTOCK_WEEKS = 10      # more than this many weeks of cover at the end = overstock
 SERVICE_LEVEL = 0.95
@@ -126,7 +130,7 @@ def run_inventory_agent(scenario: Scenario, forecasts: dict | None = None,
     n = len(a)
 
     if len(high):
-        top = high.iloc[0]
+        top = high.sort_values("first_shortage_week").iloc[0]  # the one that runs out first
         summary = (f"{len(high)} of {n} products run short before a normal order can arrive; "
                    f"{top['product']} first, from week {int(top['first_shortage_week']) + 1} "
                    f"({int(top['missing_units']):,} units missing if nothing is done).")
@@ -155,3 +159,28 @@ def run_inventory_agent(scenario: Scenario, forecasts: dict | None = None,
     confidence = round(max(0.5, 0.9 - 0.3 * float(a.late_delivery_share.mean()) - 0.05 * len(high)), 2)
     return AgentProposal(agent=AgentName.INVENTORY, summary=summary, actions=actions,
                          rationale=rationale, confidence=confidence)
+
+
+def inventory_agent(state: State) -> dict:
+    """The step in the graph (agents/graph.py): same numbers as above, Claude only words them."""
+    scenario, forecasts = state["scenario"], state["forecasts"]
+    proposal = run_inventory_agent(scenario, forecasts)
+    products = inventory_assessment(scenario, forecasts)
+    for column in ("first_shortage_week", "first_below_safety_week"):
+        products[column] += 1  # the table counts from 0, people count from 1
+    facts = {
+        "products": json.loads(products.to_json(orient="records", date_format="iso")),  # empty cells become null
+        "risk_meaning": {
+            "HIGH": "runs out before a normal order can arrive: expedite or use another supplier",
+            "MEDIUM": "order now, a normal order still arrives in time",
+            "OVERSTOCK": "too much stock, do not order",
+            "OK": "no order needed this week",
+        },
+    }
+    text = explain(goal=GOAL, facts=facts, fallback=proposal.summary)
+    if text.summary != proposal.summary:  # Claude answered; otherwise keep the agent's own two texts
+        proposal = proposal.model_copy(update={"summary": text.summary, "rationale": text.rationale})
+    return {
+        "projections": {p: project_inventory(p, f) for p, f in forecasts.items()},
+        "proposals": [proposal],
+    }

@@ -13,12 +13,13 @@ PROMPT = """You are one agent in a supply chain planning team for construction m
 Your goal: {goal}
 
 You get the results your tools calculated. Explain them to the planner in simple English.
+The planner has little time: leave out everything that is normal or not urgent. No technical terms.
 Use only the numbers and facts you are given. Never calculate, estimate or add new numbers."""
 
 
 class Explanation(BaseModel):
-    summary: str = Field(description="One short sentence for the chat: the most important result or proposal")
-    rationale: str = Field(description="Why this matters for your goal, 3 short sentences at most")
+    summary: str = Field(description="The single most important result or proposal. One sentence, at most 15 words, at most 2 products")
+    rationale: str = Field(description="Why this matters for your goal. At most 2 short sentences, 35 words together")
 
 
 def explain(goal: str, facts: dict, fallback: str) -> Explanation:
