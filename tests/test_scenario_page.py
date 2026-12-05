@@ -27,7 +27,7 @@ def _ask(page, monkeypatch, scenario):
 def test_question_shows_agents_and_plans(page, monkeypatch):
     scenario = Scenario(products=["CEM-1001"], delayed_supplier="SUP-100", supplier_delay_weeks=4)
     text = _ask(page, monkeypatch, scenario)
-    for expected in ["I understood", "Demand agent", "Procurement agent", "Recommended plan", "Alternative supplier"]:
+    for expected in ["I understood", "Demand Intelligence Agent", "Supplier Agent", "Recommended plan", "Alternative supplier"]:
         assert expected in text
     assert "<b>cement</b>" not in text  # what the planner types is never run as HTML
 
@@ -42,7 +42,7 @@ def test_alert_on_home_starts_the_agents(monkeypatch):
     assert not page.exception
     text = "\n".join(m.value for m in page.markdown)
     for expected in ["What if Rheinkalk Rohstoffe GmbH (SUP-100) is 3 weeks late for Adhesive, Cement and Insulation?",
-                     "From the alert", "Planning for", "Demand agent", "Recommended plan"]:
+                     "From the alert", "Planning for", "Demand Intelligence Agent", "Recommended plan"]:
         assert expected in text
     assert "alert" not in page.session_state  # it starts only once
 

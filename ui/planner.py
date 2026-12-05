@@ -12,11 +12,11 @@ import streamlit as st
 
 from ui.style import count_up, html, icon
 
-AGENTS = {  # agent -> (name on the page, icon)
-    "demand": ("Demand agent", "trend"),
-    "inventory": ("Inventory agent", "box"),
-    "procurement": ("Procurement agent", "distributor"),
-    "production": ("Production agent", "manufacturer"),
+AGENTS = {  # agent -> (name on the page, icon). The client's names (Johannes, idea C); the code keeps ours
+    "demand": ("Demand Intelligence Agent", "trend"),
+    "inventory": ("Inventory Agent", "box"),
+    "procurement": ("Supplier Agent", "distributor"),
+    "production": ("Planning Agent", "manufacturer"),
 }
 
 CSS = """

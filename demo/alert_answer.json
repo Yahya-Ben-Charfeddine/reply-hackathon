@@ -1,5 +1,5 @@
 {
- "saved": "2026-12-05T17:21:00",
+ "saved": "2026-12-06T00:22:56",
  "trigger": {
   "__model__": "Alert",
   "data": {
@@ -49,9 +49,9 @@
       "__model__": "AgentProposal",
       "data": {
        "agent": "demand",
-       "summary": "Supplier Rheinkalk Rohstoffe GmbH now delivers 1.6 weeks late on average, normally 0.6.",
+       "summary": "Supplier Rheinkalk Rohstoffe (SUP-100) deliveries now 1.6 weeks late on average, 88% late.",
        "actions": [],
-       "rationale": "88% of their recent deliveries were late, which can leave you short even though no product is flagged as uncertain. INS-1004 demand is rising, 10.3% above last year.",
+       "rationale": "Normally they are only 0.6 weeks late, so supply risk is growing. No products are uncertain; INS-1004 demand is rising, up 10.3% versus last year.",
        "confidence": 0.89
       }
      }
@@ -66,7 +66,7 @@
       "__model__": "AgentProposal",
       "data": {
        "agent": "inventory",
-       "summary": "Order CEM-1001 and ADH-1007 now; both run short from 1 February 2027.",
+       "summary": "Order CEM-1001, ADH-1007 and INS-1004 now; INS-1004 runs out first, week of 2027-01-25.",
        "actions": [
         {
          "type": "PURCHASE",
@@ -93,7 +93,7 @@
          "cost_eur": 0.0
         }
        ],
-       "rationale": "A normal order still arrives in time, but ADH-1007 is already below its safety level and 34% of its deliveries come late. INS-1004 also needs ordering now, running short from 25 January.",
+       "rationale": "All three run out by early 2027, but a normal order placed now still arrives in time. ADH-1007's supplier is often late (34% of deliveries), so don't delay that order.",
        "confidence": 0.82
       }
      }
@@ -108,7 +108,7 @@
       "__model__": "AgentProposal",
       "data": {
        "agent": "procurement",
-       "summary": "Order ADH-1007, CEM-1001 and INS-1004 from Baltic Building Materials; all shortages covered.",
+       "summary": "Order shortfalls of ADH-1007 and CEM-1001 from Baltic Building Materials SIA, plus INS-1004.",
        "actions": [
         {
          "type": "SWITCH_SUPPLIER",
@@ -255,7 +255,7 @@
          "cost_eur": 15935.4
         }
        ],
-       "rationale": "Every order costs about 12% more than the main supplier, and ADH-1007 and INS-1004 use this supplier's full weekly capacity, leaving no room if needs grow. First orders start 2026-12-14.",
+       "rationale": "All three shortages are fully covered at about 12% above main supplier prices. ADH-1007 and INS-1004 orders hit the supplier's full weekly limit, leaving no room for surprises.",
        "confidence": 0.9
       }
      }
@@ -270,51 +270,131 @@
       "__model__": "AgentProposal",
       "data": {
        "agent": "production",
-       "summary": "[stub] Pre-build 1,000 ADH-1007 in 1 week, 1,000 CEM-1001 in 1 week and 1 more",
+       "summary": "All shortages for ADH-1007 and CEM-1001 covered in normal hours, no overtime needed.",
        "actions": [
         {
          "type": "PREBUILD",
          "product": "ADH-1007",
-         "week": "2026-12-07",
-         "quantity": 998,
+         "week": "2027-01-18",
+         "quantity": 537,
          "supplier": null,
          "cost_eur": 0.0
         },
         {
-         "type": "PRODUCE_OVERTIME",
+         "type": "PREBUILD",
          "product": "ADH-1007",
-         "week": "2026-12-07",
-         "quantity": 2,
+         "week": "2027-01-25",
+         "quantity": 921,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "ADH-1007",
+         "week": "2027-02-01",
+         "quantity": 868,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "ADH-1007",
+         "week": "2027-02-08",
+         "quantity": 802,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "ADH-1007",
+         "week": "2027-02-15",
+         "quantity": 762,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "ADH-1007",
+         "week": "2027-02-22",
+         "quantity": 754,
          "supplier": null,
          "cost_eur": 0.0
         },
         {
          "type": "PREBUILD",
          "product": "CEM-1001",
-         "week": "2026-12-07",
-         "quantity": 1000,
+         "week": "2027-02-01",
+         "quantity": 966,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "CEM-1001",
+         "week": "2027-02-08",
+         "quantity": 3072,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "CEM-1001",
+         "week": "2027-02-15",
+         "quantity": 3162,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "CEM-1001",
+         "week": "2027-02-22",
+         "quantity": 3272,
          "supplier": null,
          "cost_eur": 0.0
         },
         {
          "type": "PREBUILD",
          "product": "INS-1004",
-         "week": "2026-12-07",
-         "quantity": 788,
+         "week": "2027-01-25",
+         "quantity": 581,
          "supplier": null,
          "cost_eur": 0.0
         },
         {
-         "type": "PRODUCE_OVERTIME",
+         "type": "PREBUILD",
          "product": "INS-1004",
-         "week": "2026-12-07",
-         "quantity": 212,
+         "week": "2027-02-01",
+         "quantity": 771,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "INS-1004",
+         "week": "2027-02-08",
+         "quantity": 746,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "INS-1004",
+         "week": "2027-02-15",
+         "quantity": 700,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "INS-1004",
+         "week": "2027-02-22",
+         "quantity": 645,
          "supplier": null,
          "cost_eur": 0.0
         }
        ],
-       "rationale": "[stub]",
-       "confidence": 0.5
+       "rationale": "Capacity is used evenly without overtime, but ADH-1007 and INS-1004 run at 100% load in peak weeks, leaving no room for surprises.",
+       "confidence": 0.9
       }
      }
     ]
@@ -671,40 +751,120 @@
         {
          "type": "PREBUILD",
          "product": "ADH-1007",
-         "week": "2026-12-07",
-         "quantity": 998,
+         "week": "2027-01-18",
+         "quantity": 537,
          "supplier": null,
          "cost_eur": 0.0
         },
         {
-         "type": "PRODUCE_OVERTIME",
+         "type": "PREBUILD",
          "product": "ADH-1007",
-         "week": "2026-12-07",
-         "quantity": 2,
+         "week": "2027-01-25",
+         "quantity": 921,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "ADH-1007",
+         "week": "2027-02-01",
+         "quantity": 868,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "ADH-1007",
+         "week": "2027-02-08",
+         "quantity": 802,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "ADH-1007",
+         "week": "2027-02-15",
+         "quantity": 762,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "ADH-1007",
+         "week": "2027-02-22",
+         "quantity": 754,
          "supplier": null,
          "cost_eur": 0.0
         },
         {
          "type": "PREBUILD",
          "product": "CEM-1001",
-         "week": "2026-12-07",
-         "quantity": 1000,
+         "week": "2027-02-01",
+         "quantity": 966,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "CEM-1001",
+         "week": "2027-02-08",
+         "quantity": 3072,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "CEM-1001",
+         "week": "2027-02-15",
+         "quantity": 3162,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "CEM-1001",
+         "week": "2027-02-22",
+         "quantity": 3272,
          "supplier": null,
          "cost_eur": 0.0
         },
         {
          "type": "PREBUILD",
          "product": "INS-1004",
-         "week": "2026-12-07",
-         "quantity": 788,
+         "week": "2027-01-25",
+         "quantity": 581,
          "supplier": null,
          "cost_eur": 0.0
         },
         {
-         "type": "PRODUCE_OVERTIME",
+         "type": "PREBUILD",
          "product": "INS-1004",
-         "week": "2026-12-07",
-         "quantity": 212,
+         "week": "2027-02-01",
+         "quantity": 771,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "INS-1004",
+         "week": "2027-02-08",
+         "quantity": 746,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "INS-1004",
+         "week": "2027-02-15",
+         "quantity": 700,
+         "supplier": null,
+         "cost_eur": 0.0
+        },
+        {
+         "type": "PREBUILD",
+         "product": "INS-1004",
+         "week": "2027-02-22",
+         "quantity": 645,
          "supplier": null,
          "cost_eur": 0.0
         }
@@ -712,10 +872,10 @@
        "kpis": {
         "service_level_pct": 100.0,
         "stockout_units": 0,
-        "avg_inventory_units": 25774.2,
-        "inventory_cost_eur": 39349.14,
-        "purchase_cost_eur": 2047994.0,
-        "bullwhip_ratio": 2.17
+        "avg_inventory_units": 27027.9,
+        "inventory_cost_eur": 40794.41,
+        "purchase_cost_eur": 2032829.93,
+        "bullwhip_ratio": 2.35
        },
        "tradeoffs": ""
       }
@@ -746,14 +906,14 @@
       "proposals": [
        {
         "agent": "demand",
-        "summary": "Supplier Rheinkalk Rohstoffe GmbH now delivers 1.6 weeks late on average, normally 0.6.",
+        "summary": "Supplier Rheinkalk Rohstoffe (SUP-100) deliveries now 1.6 weeks late on average, 88% late.",
         "actions": [],
-        "rationale": "88% of their recent deliveries were late, which can leave you short even though no product is flagged as uncertain. INS-1004 demand is rising, 10.3% above last year.",
+        "rationale": "Normally they are only 0.6 weeks late, so supply risk is growing. No products are uncertain; INS-1004 demand is rising, up 10.3% versus last year.",
         "confidence": 0.89
        },
        {
         "agent": "inventory",
-        "summary": "Order CEM-1001 and ADH-1007 now; both run short from 1 February 2027.",
+        "summary": "Order CEM-1001, ADH-1007 and INS-1004 now; INS-1004 runs out first, week of 2027-01-25.",
         "actions": [
          {
           "type": "PURCHASE",
@@ -780,12 +940,12 @@
           "cost_eur": 0.0
          }
         ],
-        "rationale": "A normal order still arrives in time, but ADH-1007 is already below its safety level and 34% of its deliveries come late. INS-1004 also needs ordering now, running short from 25 January.",
+        "rationale": "All three run out by early 2027, but a normal order placed now still arrives in time. ADH-1007's supplier is often late (34% of deliveries), so don't delay that order.",
         "confidence": 0.82
        },
        {
         "agent": "procurement",
-        "summary": "Order ADH-1007, CEM-1001 and INS-1004 from Baltic Building Materials; all shortages covered.",
+        "summary": "Order shortfalls of ADH-1007 and CEM-1001 from Baltic Building Materials SIA, plus INS-1004.",
         "actions": [
          {
           "type": "SWITCH_SUPPLIER",
@@ -932,56 +1092,136 @@
           "cost_eur": 15935.4
          }
         ],
-        "rationale": "Every order costs about 12% more than the main supplier, and ADH-1007 and INS-1004 use this supplier's full weekly capacity, leaving no room if needs grow. First orders start 2026-12-14.",
+        "rationale": "All three shortages are fully covered at about 12% above main supplier prices. ADH-1007 and INS-1004 orders hit the supplier's full weekly limit, leaving no room for surprises.",
         "confidence": 0.9
        },
        {
         "agent": "production",
-        "summary": "[stub] Pre-build 1,000 ADH-1007 in 1 week, 1,000 CEM-1001 in 1 week and 1 more",
+        "summary": "All shortages for ADH-1007 and CEM-1001 covered in normal hours, no overtime needed.",
         "actions": [
          {
           "type": "PREBUILD",
           "product": "ADH-1007",
-          "week": "2026-12-07",
-          "quantity": 998,
+          "week": "2027-01-18",
+          "quantity": 537,
           "supplier": null,
           "cost_eur": 0.0
          },
          {
-          "type": "PRODUCE_OVERTIME",
+          "type": "PREBUILD",
           "product": "ADH-1007",
-          "week": "2026-12-07",
-          "quantity": 2,
+          "week": "2027-01-25",
+          "quantity": 921,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "ADH-1007",
+          "week": "2027-02-01",
+          "quantity": 868,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "ADH-1007",
+          "week": "2027-02-08",
+          "quantity": 802,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "ADH-1007",
+          "week": "2027-02-15",
+          "quantity": 762,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "ADH-1007",
+          "week": "2027-02-22",
+          "quantity": 754,
           "supplier": null,
           "cost_eur": 0.0
          },
          {
           "type": "PREBUILD",
           "product": "CEM-1001",
-          "week": "2026-12-07",
-          "quantity": 1000,
+          "week": "2027-02-01",
+          "quantity": 966,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "CEM-1001",
+          "week": "2027-02-08",
+          "quantity": 3072,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "CEM-1001",
+          "week": "2027-02-15",
+          "quantity": 3162,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "CEM-1001",
+          "week": "2027-02-22",
+          "quantity": 3272,
           "supplier": null,
           "cost_eur": 0.0
          },
          {
           "type": "PREBUILD",
           "product": "INS-1004",
-          "week": "2026-12-07",
-          "quantity": 788,
+          "week": "2027-01-25",
+          "quantity": 581,
           "supplier": null,
           "cost_eur": 0.0
          },
          {
-          "type": "PRODUCE_OVERTIME",
+          "type": "PREBUILD",
           "product": "INS-1004",
-          "week": "2026-12-07",
-          "quantity": 212,
+          "week": "2027-02-01",
+          "quantity": 771,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "INS-1004",
+          "week": "2027-02-08",
+          "quantity": 746,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "INS-1004",
+          "week": "2027-02-15",
+          "quantity": 700,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "INS-1004",
+          "week": "2027-02-22",
+          "quantity": 645,
           "supplier": null,
           "cost_eur": 0.0
          }
         ],
-        "rationale": "[stub]",
-        "confidence": 0.5
+        "rationale": "Capacity is used evenly without overtime, but ADH-1007 and INS-1004 run at 100% load in peak weeks, leaving no room for surprises.",
+        "confidence": 0.9
        }
       ],
       "options": [
@@ -996,7 +1236,7 @@
          "purchase_cost_eur": 2015632.0,
          "bullwhip_ratio": 2.18
         },
-        "tradeoffs": "Cheapest and simplest, but no backup against further delays"
+        "tradeoffs": "Cheapest and calmest, but no backup for supplier delays"
        },
        {
         "name": "Alternative supplier",
@@ -1154,7 +1394,7 @@
          "purchase_cost_eur": 2032827.81,
          "bullwhip_ratio": 2.42
         },
-        "tradeoffs": "Backup supply, but costliest purchases and less calm orders"
+        "tradeoffs": "Backup supply, but most expensive and supplier fully booked"
        },
        {
         "name": "Split order",
@@ -1312,7 +1552,7 @@
          "purchase_cost_eur": 2023500.73,
          "bullwhip_ratio": 2.19
         },
-        "tradeoffs": "Spreads supplier risk, but costs more than coordinated ordering"
+        "tradeoffs": "Spreads supplier risk, but costs more than coordinating alone"
        },
        {
         "name": "Pre-build",
@@ -1320,40 +1560,120 @@
          {
           "type": "PREBUILD",
           "product": "ADH-1007",
-          "week": "2026-12-07",
-          "quantity": 998,
+          "week": "2027-01-18",
+          "quantity": 537,
           "supplier": null,
           "cost_eur": 0.0
          },
          {
-          "type": "PRODUCE_OVERTIME",
+          "type": "PREBUILD",
           "product": "ADH-1007",
-          "week": "2026-12-07",
-          "quantity": 2,
+          "week": "2027-01-25",
+          "quantity": 921,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "ADH-1007",
+          "week": "2027-02-01",
+          "quantity": 868,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "ADH-1007",
+          "week": "2027-02-08",
+          "quantity": 802,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "ADH-1007",
+          "week": "2027-02-15",
+          "quantity": 762,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "ADH-1007",
+          "week": "2027-02-22",
+          "quantity": 754,
           "supplier": null,
           "cost_eur": 0.0
          },
          {
           "type": "PREBUILD",
           "product": "CEM-1001",
-          "week": "2026-12-07",
-          "quantity": 1000,
+          "week": "2027-02-01",
+          "quantity": 966,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "CEM-1001",
+          "week": "2027-02-08",
+          "quantity": 3072,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "CEM-1001",
+          "week": "2027-02-15",
+          "quantity": 3162,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "CEM-1001",
+          "week": "2027-02-22",
+          "quantity": 3272,
           "supplier": null,
           "cost_eur": 0.0
          },
          {
           "type": "PREBUILD",
           "product": "INS-1004",
-          "week": "2026-12-07",
-          "quantity": 788,
+          "week": "2027-01-25",
+          "quantity": 581,
           "supplier": null,
           "cost_eur": 0.0
          },
          {
-          "type": "PRODUCE_OVERTIME",
+          "type": "PREBUILD",
           "product": "INS-1004",
-          "week": "2026-12-07",
-          "quantity": 212,
+          "week": "2027-02-01",
+          "quantity": 771,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "INS-1004",
+          "week": "2027-02-08",
+          "quantity": 746,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "INS-1004",
+          "week": "2027-02-15",
+          "quantity": 700,
+          "supplier": null,
+          "cost_eur": 0.0
+         },
+         {
+          "type": "PREBUILD",
+          "product": "INS-1004",
+          "week": "2027-02-22",
+          "quantity": 645,
           "supplier": null,
           "cost_eur": 0.0
          }
@@ -1361,12 +1681,12 @@
         "kpis": {
          "service_level_pct": 100.0,
          "stockout_units": 0,
-         "avg_inventory_units": 25774.2,
-         "inventory_cost_eur": 39349.14,
-         "purchase_cost_eur": 2047994.0,
-         "bullwhip_ratio": 2.17
+         "avg_inventory_units": 27027.9,
+         "inventory_cost_eur": 40794.41,
+         "purchase_cost_eur": 2032829.93,
+         "bullwhip_ratio": 2.35
         },
-        "tradeoffs": "Builds stock early, but highest total cost of all plans"
+        "tradeoffs": "Builds safety stock early, but costly with full factory load"
        }
       ],
       "baseline": {
@@ -1378,7 +1698,7 @@
        "bullwhip_ratio": 73.27
       },
       "recommended": "Coordinated ordering only",
-      "explanation": "This simplest plan delivers everything on time, has the lowest total cost and keeps orders far calmer than today's way of ordering. Its disadvantage is that it adds no backup if the supplier gets even later."
+      "explanation": "Simply coordinating orders delivers every order on time with the lowest total cost and the calmest orders, far better than today's way of ordering. It adds no backup against the late supplier."
      }
     }
    }
