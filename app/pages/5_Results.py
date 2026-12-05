@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from ui.style import apply_style, card_head, html, page_header, table  # noqa: E402
+from ui.style import apply_style, card_head, html, loading, page_header, table  # noqa: E402
 
 apply_style("Results")  # must be the first Streamlit call
 
@@ -105,7 +105,7 @@ def headline(rows: list[dict]) -> str:
     return text
 
 
-@st.cache_data
+@st.cache_data(show_spinner=False)
 def run(params: tuple) -> dict:
     return compare(Scenario(name="Results", **dict(params)))
 
@@ -125,7 +125,8 @@ with st.expander("Build your own scenario"):
     params = dict(demand_uplift_pct=float(up), uplift_weeks=int(weeks), supplier_delay_weeks=int(delay),
                   delayed_supplier="SUP-100" if delay else None)
 
-result = run(tuple(sorted(params.items())))
+with loading("Playing the half year twice", once=False):  # each new scenario runs the digital twin again
+    result = run(tuple(sorted(params.items())))
 rows = result["metrics"]
 
 st.markdown(f'<div class="r-lead">{headline(rows)}</div>', unsafe_allow_html=True)
