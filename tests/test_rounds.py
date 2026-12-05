@@ -46,15 +46,16 @@ def test_one_round_when_a_plan_is_good_enough(monkeypatch):
 
 
 def test_round_2_adds_the_missing_units(monkeypatch):
-    [ordered] = quantities(round_1(monkeypatch, ["CEM-1001"]), "procurement")
+    first = round_1(monkeypatch, ["CEM-1001"])
+    [ordered], [produced] = quantities(first, "procurement"), quantities(first, "production")
     state = run(monkeypatch, ["CEM-1001"], lambda quantity: 96 if quantity >= ordered + 700 else 90)
     assert state["round"] == 2
     assert quantities(state, "procurement") == [ordered, ordered + 700]
-    assert quantities(state, "production") == [1000, 1700]
+    assert quantities(state, "production") == [produced, produced + 700]
     plan = {o.name: o for o in state["options"]}
     assert plan["Alternative supplier"].kpis.service_level_pct == 96
     assert sum(a.quantity for a in plan["Alternative supplier"].actions) == ordered + 700  # only the newest proposal counts
-    assert sum(a.quantity for a in plan["Supplier + pre-build"].actions) == ordered + 700 + 1700
+    assert sum(a.quantity for a in plan["Supplier + pre-build"].actions) == ordered + 700 + produced + 700
 
 
 def test_it_stops_after_round_2(monkeypatch):

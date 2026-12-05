@@ -9,7 +9,7 @@ from agents.parser import parse_question
 from agents.demand import demand_agent
 from agents.inventory_agent import inventory_agent
 from agents.procurement import procurement_agent
-from agents.stubs import production_agent
+from agents.production import production_agent
 from agents.state import State
 
 
