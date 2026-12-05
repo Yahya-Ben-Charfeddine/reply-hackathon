@@ -314,14 +314,16 @@ def html(markup: str) -> None:
 
 
 @contextmanager
-def loading(text: str = "Loading", at_least: float = 0.0):
+def loading(text: str = "Loading", at_least: float = 0.0, once: bool = True):
     """Show the loader in the center of the page while the code inside `with loading("..."):` runs.
 
     Each text is shown once per visit: after that the data is cached, and the page must not jump.
     at_least: seconds it stays visible, so a quick start doesn't look like a flicker.
+    once=False: shown on every run, for work that changes with the user's choice. Cached runs end before
+    the loader fades in (0.15 s), so they never flash.
     """
     spot = st.empty()
-    if st.session_state.get(f"loaded: {text}"):
+    if once and st.session_state.get(f"loaded: {text}"):
         yield
         return
     spot.markdown(
