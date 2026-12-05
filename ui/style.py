@@ -284,7 +284,9 @@ def _menu(current: str) -> None:
 
 def page_header(eyebrow: str, title: str, text: str = "", facts: tuple = ()) -> None:
     """The top of every page. facts: short labels on the right, for example the week of the data."""
-    pills = "".join(f'<span class="pill">{escape(fact)}</span>' for fact in facts)
+    # "Week of …" gets its own class: the live replay on Home changes it while it plays
+    pills = "".join(f'<span class="pill{" week-fact" if fact.startswith(("Week of", "Replay")) else ""}">{escape(fact)}</span>'
+                    for fact in facts)
     html(f'<div class="page-head"><div><div class="eyebrow">{escape(eyebrow)}</div><h1>{escape(title)}</h1>'
          f'<div class="lead">{escape(text)}</div></div><div class="facts">{pills}</div></div>')
 
