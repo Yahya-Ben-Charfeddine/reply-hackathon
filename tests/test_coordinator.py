@@ -33,6 +33,16 @@ def test_only_plans_at_the_target_are_allowed():
     assert [o.name for o in allowed_plans(state(A=kpis(90), B=kpis(92))["options"])] == ["B"]  # only the best one
 
 
+def test_a_plan_beaten_on_every_number_is_not_allowed():
+    calm = Kpis(service_level_pct=100, stockout_units=0, avg_inventory_units=0,
+                inventory_cost_eur=0, purchase_cost_eur=900, bullwhip_ratio=1.5)
+    plans = state(Simple=kpis(100, 1000), Split=calm, Expensive=kpis(100, 2000))
+    assert [o.name for o in allowed_plans(plans["options"])] == ["Split"]
+    # Better on one number, worse on another: both stay
+    plans = state(Cheap=kpis(100, 900), Calm=calm.model_copy(update={"purchase_cost_eur": 1200}))
+    assert [o.name for o in allowed_plans(plans["options"])] == ["Cheap", "Calm"]
+
+
 def test_claude_chooses_between_the_allowed_plans(monkeypatch):
     claude_says(monkeypatch, "A")
     assert recommend(state(**THREE), kpis(80)).explanation == "Because."

@@ -23,6 +23,7 @@ Your team tested several plans in a simulation. Recommend one to the human plann
 
 How to choose:
 - Recommend a plan from "allowed_plans" only, and copy its name exactly.
+  A plan missing from it is below the target, or another plan is at least as good on delivery, cost and calm orders.
 - Every allowed plan is good enough on delivery, so a slightly higher percentage alone is not a reason.
   Weigh delivery, total cost and calm orders (a low bullwhip ratio) against each other.
 - If a plan without extra actions does about as well as the others, prefer it: the simplest plan is the safest.
@@ -50,10 +51,22 @@ def total_cost(kpis: Kpis) -> float:
     return kpis.inventory_cost_eur + kpis.purchase_cost_eur
 
 
+def beats(a: PlanOption, b: PlanOption) -> bool:
+    """a is at least as good as b on delivery, total cost and calm orders, and better on one of them."""
+    x, y = a.kpis, b.kpis
+    at_least = (x.service_level_pct >= y.service_level_pct and total_cost(x) <= total_cost(y)
+                and x.bullwhip_ratio <= y.bullwhip_ratio)
+    better = (x.service_level_pct > y.service_level_pct or total_cost(x) < total_cost(y)
+              or x.bullwhip_ratio < y.bullwhip_ratio)
+    return at_least and better
+
+
 def allowed_plans(options: list[PlanOption]) -> list[PlanOption]:
-    """The plans that reach the target. If there are none: only the best one."""
+    """The plans that reach the target (if there are none: only the best one), minus the beaten ones:
+    a plan that another plan beats on every number is never worth recommending."""
     good = [o for o in options if o.kpis.service_level_pct >= TARGET_SERVICE_LEVEL]
-    return good or [max(options, key=lambda o: o.kpis.service_level_pct)]
+    good = good or [max(options, key=lambda o: o.kpis.service_level_pct)]
+    return [o for o in good if not any(beats(other, o) for other in good)]
 
 
 def _units(actions: list[Action], *types: ActionType) -> int:
