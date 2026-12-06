@@ -169,6 +169,11 @@ def _euros(amount: float) -> str:
     return f"€{amount / 1e6:.1f}M" if amount >= 1e6 else f"€{amount / 1e3:.0f}k"
 
 
+def _percent(value: float) -> str:
+    """99.9 stays 99.9 % (rounding it to 100 % would hide the late units), 100.0 becomes 100 %."""
+    return f"{value:.1f}".removesuffix(".0") + "%"
+
+
 def show_recommendation(result: CoordinatorResult, product_names: dict) -> None:
     """The answer at a glance: the plan, three numbers against today, and two sentences."""
     text, tag = _text(with_names(result.explanation, product_names))
@@ -179,7 +184,7 @@ def show_recommendation(result: CoordinatorResult, product_names: dict) -> None:
         return kpis.inventory_cost_eur + kpis.purchase_cost_eur
 
     numbers = [
-        ("On time", f"{plan.service_level_pct:.0f}%", f"{today.service_level_pct:.0f}%"),
+        ("On time", _percent(plan.service_level_pct), _percent(today.service_level_pct)),
         ("Total cost", _euros(cost(plan)), _euros(cost(today))),
         ("Order swings", f"{plan.bullwhip_ratio:.1f}×", f"{today.bullwhip_ratio:.1f}×"),
     ]
