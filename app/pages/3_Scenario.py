@@ -31,7 +31,7 @@ with loading("Waking up the agents", at_least=1.2):  # always seen on the first 
     from tools.interfaces import load_tables
     from ui import planner
     from ui.approval import QUANTITY, show_decision
-
+    from ui.saved_answer import replay, saved_steps, use_saved
 st.markdown(planner.CSS, unsafe_allow_html=True)
 
 EXAMPLES = [
@@ -106,8 +106,9 @@ def answer(question: str | Alert) -> None:
         with messages:
             show_step(*steps[0])
         status.markdown(planner.working(NEXT["parser"]), unsafe_allow_html=True)
+    saved = saved_steps(question) if use_saved() else None  # DEMO_ANSWER=saved in .env: no Claude, no internet
     try:
-        for step, output in run(question):
+        for step, output in (replay(saved) if saved else run(question)):
             # Keep only what the page draws, not the big forecast tables
             output = {k: v for k, v in output.items() if k not in ("forecasts", "projections")}
             steps.append((step, output))
