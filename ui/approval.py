@@ -133,5 +133,3 @@ def _show_approved(plan: PlanOption, answer: dict | None, orders: list[Action], 
                            "Supplier": supplier_names.get(a.supplier, a.supplier),
                            "Why": "Extra order of the plan" if a in plan.actions else "Calm weekly order"} for a in orders],
                          hide_index=True, width="stretch", column_config=QUANTITY)
-        with st.expander("The message sent to SAP (practice system)"):
-            st.json(answer["payload"])
