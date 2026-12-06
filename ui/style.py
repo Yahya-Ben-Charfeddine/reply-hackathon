@@ -144,18 +144,37 @@ section[data-testid="stSidebar"] [class*="st-key-menu_"] { min-height: 36px; jus
 .js-plotly-plot .modebar-btn svg { width: 16px; height: 16px; position: static !important; }
 .js-plotly-plot .modebar-btn path { fill: var(--fg2) !important; }
 
-/* Buttons: white with a border, the one main action is navy */
-.stButton > button { border: 1px solid var(--line2); background: var(--card); color: var(--fg); font-weight: 600; }
-.stButton > button:hover { border-color: var(--fg); color: var(--fg); }
-.stButton > button[kind="primary"] { background: var(--navy); border-color: var(--navy); color: var(--on-acc); padding: 10px 20px;
-                                     box-shadow: 0 6px 18px -8px rgba(13,42,82,.6); }
-.stButton > button[kind="primary"]:hover { background: #12366a; color: var(--on-acc); }
-/* "Ask the agents": bottom right on every page except Scenario */
+/* Buttons, in the brand's own style (skill-ui .btn.pri and the glass of its sticky header):
+   the one main action carries the gradient with a soft glow, everything else is frosted glass. */
+:root { --glass: rgba(255,255,255,.62); --glass-line: rgba(207,217,230,.9); --glass-hi: rgba(255,255,255,.85);
+        --glow: 0 6px 18px -8px rgba(26,111,240,.6); --glow-lg: 0 12px 26px -8px rgba(26,111,240,.65); }
+:root[data-theme="dark"] { --glass: rgba(26,43,73,.55); --glass-line: rgba(91,155,255,.28); --glass-hi: rgba(255,255,255,.08);
+        --glow: 0 6px 18px -8px rgba(91,155,255,.55); --glow-lg: 0 12px 26px -8px rgba(91,155,255,.7); }
+
+.stButton > button { border: 1px solid var(--glass-line); background: var(--glass); color: var(--fg); font-weight: 600;
+                     -webkit-backdrop-filter: saturate(1.4) blur(12px); backdrop-filter: saturate(1.4) blur(12px);
+                     box-shadow: inset 0 1px 0 var(--glass-hi), var(--shadow);
+                     transition: transform .15s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease; }
+.stButton > button:hover { border-color: var(--cyan); color: var(--fg); transform: translateY(-1px);
+                           box-shadow: inset 0 1px 0 var(--glass-hi), var(--shadow-lg); }
+.stButton > button:active { transform: translateY(0); }
+.stButton > button[kind="primary"] { background: var(--grad); border-color: transparent; color: var(--on-acc); padding: 10px 20px;
+                                     -webkit-backdrop-filter: none; backdrop-filter: none;
+                                     box-shadow: inset 0 1px 0 rgba(255,255,255,.25), var(--glow); }
+.stButton > button[kind="primary"]:hover { background: var(--grad); border-color: transparent; color: var(--on-acc);
+                                           box-shadow: inset 0 1px 0 rgba(255,255,255,.3), var(--glow-lg); filter: saturate(1.1); }
+.stButton > button[kind="primary"] * { color: var(--on-acc) !important; }
+
+/* "Ask the agents": bottom right on every page except Scenario. Frosted glass, so the page shows through it */
 .st-key-ask_button { position: fixed; right: 28px; bottom: 24px; width: auto !important; z-index: 100; }
-.st-key-ask_button a { background: var(--navy) !important; border-radius: 999px !important; padding: 12px 20px !important;
-                       box-shadow: var(--shadow-lg); transition: transform .15s ease; }
-.st-key-ask_button a:hover { background: #12366a !important; transform: translateY(-1px); }
-.st-key-ask_button a * { color: var(--on-acc) !important; font-weight: 600; }
+.st-key-ask_button a { background: var(--glass) !important; border: 1px solid var(--glass-line) !important; border-radius: 999px !important;
+                       padding: 12px 20px !important; -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
+                       box-shadow: inset 0 1px 0 var(--glass-hi), var(--shadow-lg);
+                       transition: transform .15s ease, box-shadow .2s ease, border-color .2s ease; }
+.st-key-ask_button a:hover { border-color: var(--cyan) !important; transform: translateY(-2px);
+                             box-shadow: inset 0 1px 0 var(--glass-hi), var(--glow-lg); }
+.st-key-ask_button a * { color: var(--fg) !important; font-weight: 600; }
+.st-key-ask_button a [data-testid="stIconMaterial"] { color: var(--blue) !important; }
 
 /* ---------- Parts from the skill ---------- */
 .eyebrow { color: var(--blue); font-size: 12px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
