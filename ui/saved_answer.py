@@ -11,6 +11,8 @@ Create the file with: python scripts/save_demo_answer.py
 """
 
 import json
+import os
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -61,3 +63,34 @@ def save_answer(trigger, steps: list, path: Path = ANSWER_FILE) -> Path:
 def load_answer(path: Path = ANSWER_FILE) -> tuple:
     data = json.loads(path.read_text(encoding="utf-8"))
     return _unpack(data["trigger"]), [(step, _unpack(output)) for step, output in data["steps"]]
+
+
+# --- Demo from the cache (Person 4) -------------------------------------------------------------
+# DEMO_ANSWER=saved in .env: the demo alert is answered from the saved file, step by step like a live run,
+# with no Claude and no internet. Typed questions always run live.
+
+PAUSE = {"demand": 1.4, "inventory": 1.2, "procurement": 1.2, "production": 1.2,
+         "plan_builder": 2.0, "coordinator": 1.6}  # seconds before each step appears, like the agents working
+
+
+def use_saved() -> bool:
+    return os.getenv("DEMO_ANSWER", "").strip().lower() == "saved"
+
+
+def saved_steps(trigger, path: Path = ANSWER_FILE) -> list | None:
+    """The saved steps for this alert, without the leading "alert" step (the page draws that itself), or None.
+
+    Matches on the scenario (supplier, products, delay), not on the wording of the alert."""
+    if not isinstance(trigger, models.Alert) or not path.exists():
+        return None
+    saved_trigger, steps = load_answer(path)
+    if saved_trigger.scenario != trigger.scenario:
+        return None
+    return [(step, output) for step, output in steps if step != "alert"]
+
+
+def replay(steps: list, speed: float = 1.0):
+    """Yield the saved steps the way agents.trigger.run() yields live ones, with short pauses."""
+    for step, output in steps:
+        time.sleep(PAUSE.get(step, 1.0) * speed)
+        yield step, output
