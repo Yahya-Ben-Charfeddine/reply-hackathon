@@ -43,8 +43,9 @@ Without an API key everything works except asking the agents a new question.
 3. **Find a solution** → the question types itself on the Scenario page and the agents start.
 4. Compare the plans → **Approve** → the calm orders are sent to the practice SAP as a purchase requisition.
 
-Backup if Claude can't be reached: `demo/alert_answer.json` (saved real answer).
-Refresh it after agent changes with `python scripts/save_demo_answer.py`.
+Backup if Claude or the internet fails: put `DEMO_ANSWER=saved` in `.env` and restart the app.
+The demo alert is then answered from `demo/alert_answer.json` (a saved real answer), step by step like a live run.
+Typed questions always run live. Refresh the file after agent changes with `python scripts/save_demo_answer.py`.
 
 ## The agents
 
