@@ -22,8 +22,11 @@ _CSS = """
 .live-week { font-family: var(--display); font-size: 26px; font-weight: 800; letter-spacing: -.02em; color: var(--fg);
              margin-top: 4px; font-variant-numeric: tabular-nums; }
 .live-play { border: 0; border-radius: 999px; padding: 10px 20px; font-size: 14px; font-weight: 600; cursor: pointer;
-             background: var(--navy); color: var(--on-acc); box-shadow: var(--shadow); font-family: inherit; }
-.live-play:hover { transform: translateY(-1px); }
+             background: var(--grad); color: var(--on-acc); font-family: inherit;
+             box-shadow: inset 0 1px 0 rgba(255,255,255,.25), var(--glow, 0 6px 18px -8px rgba(26,111,240,.6));
+             transition: transform .15s ease, box-shadow .2s ease; }
+.live-play:hover { transform: translateY(-1px);
+                   box-shadow: inset 0 1px 0 rgba(255,255,255,.3), var(--glow-lg, 0 12px 26px -8px rgba(26,111,240,.65)); }
 .live-play:disabled { opacity: .6; cursor: default; transform: none; }
 .live-steps { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 4px; margin: 14px 0 6px; }
 .live-steps i { height: 6px; border-radius: 99px; background: var(--line); transition: background .3s ease; }
