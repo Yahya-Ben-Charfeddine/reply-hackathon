@@ -39,19 +39,30 @@ def _count(number: int, word: str) -> str:
     return f"{number:,} {word}{'' if number == 1 else 's'}"
 
 
+def already_sent(product: str, supplier: str, arrival) -> int:
+    """Units of this product already requested in SAP from this supplier, arriving in the same week."""
+    from tools.inventory import monday, sap_requisitions
+    prs = sap_requisitions(product)
+    same = (prs.Supplier == supplier).to_numpy() & (monday(prs.DeliveryDate) == monday([arrival])[0]).to_numpy()
+    return int(prs.RequestedQuantity[same].sum())
+
+
 def calm_orders(plan: PlanOption, scenario: Scenario) -> list[Action]:
-    """Next week's orders of the coordinated ordering, from the same simulation that tested the plan."""
+    """Next week's orders of the coordinated ordering, from the same simulation that tested the plan.
+    What is already in SAP for that week (an earlier Approve) is not sent again."""
     from tools.interfaces import load_tables
     from tools.simulation import simulate_detail
 
     suppliers = load_tables()["suppliers"]
-    main = suppliers[suppliers.IsMainSupplier.astype(bool)].set_index("Product").Supplier.to_dict()
+    main = suppliers[suppliers.IsMainSupplier.astype(bool)].set_index("Product")
     orders = []
     for product, trace in simulate_detail(scenario, plan.actions, "coordinated")[1].items():
-        quantity = int(trace.ManufacturerOrders.iloc[0])
+        week = pd.Timestamp(trace.WeekStart.iloc[0]).date()
+        supplier = main.Supplier.get(product)
+        arrival = week + pd.Timedelta(days=int(main.PlannedDeliveryDurationInDays.get(product, 0)))  # as SAP stores it
+        quantity = int(trace.ManufacturerOrders.iloc[0]) - already_sent(product, supplier, arrival)
         if quantity > 0:
-            orders.append(Action(type=ActionType.PURCHASE, product=product, week=pd.Timestamp(trace.WeekStart.iloc[0]).date(),
-                                 quantity=quantity, supplier=main.get(product)))
+            orders.append(Action(type=ActionType.PURCHASE, product=product, week=week, quantity=quantity, supplier=supplier))
     return orders
 
 

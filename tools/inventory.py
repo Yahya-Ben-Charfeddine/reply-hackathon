@@ -18,12 +18,13 @@ order-up-to level = d * (LT + 1) + safety stock (order enough to get back up to 
 
 from __future__ import annotations
 
+import logging
 from statistics import NormalDist
 
 import numpy as np
 import pandas as pd
 
-from contracts.models import Action, ActionType
+from contracts.models import Action, ActionType, Scenario
 
 FORECAST_WINDOW = 4    # weeks in the simple moving-average forecast used to measure forecast error
 STATS_WEEKS = 52       # history used for demand statistics
@@ -125,8 +126,42 @@ def safety_stock_details(product: str, service_level: float = 0.95) -> dict:
 
 # ---------- inventory projection ------------------------------------------------------------------
 
-def starting_position(product: str, level: str = "MANUFACTURER") -> dict:
-    """Stock at the end of the history, and open purchase orders still on the way."""
+def monday(dates) -> pd.Series:
+    """Monday of each date's week (the forecast and the projection count in weeks starting on Monday)."""
+    return pd.to_datetime(pd.Series(dates)).dt.to_period("W-SUN").dt.start_time
+
+
+def sap_requisitions(product: str) -> pd.DataFrame:
+    """This product's purchase requisitions already in SAP (Approve button). Supplier "" = main supplier.
+    If SAP can't be read: an empty table (the planning still works)."""
+    try:
+        from sap_mock.client import get_client
+        prs = get_client().purchase_requisitions()
+    except Exception as error:
+        logging.warning("Could not read the purchase requisitions from SAP: %s", error)
+        return pd.DataFrame(columns=["Material", "RequestedQuantity", "DeliveryDate", "Supplier"])
+    prs = prs[prs.Material == product].copy()
+    prs["Supplier"] = prs.Supplier.replace("", product_params(product)["main_supplier"])
+    return prs
+
+
+def already_requested(product: str, after: pd.Timestamp, scenario: Scenario | None = None) -> dict[pd.Timestamp, float]:
+    """Requisitions already sent to SAP that arrive after `after`, as {Monday of the arrival week: units}.
+    Counting them stops the agents ordering the same gap twice.
+    If the scenario makes their supplier late, they arrive that much later too (same rule as the digital twin)."""
+    prs = sap_requisitions(product)
+    arrival = pd.to_datetime(prs.DeliveryDate.reset_index(drop=True))
+    if scenario is not None and scenario.supplier_delay_weeks:
+        late = scenario.delayed_supplier or product_params(product)["main_supplier"]
+        is_late = (prs.Supplier == late).reset_index(drop=True)
+        arrival = arrival + pd.to_timedelta(is_late * 7 * scenario.supplier_delay_weeks, unit="D")
+    units = prs.RequestedQuantity.reset_index(drop=True).groupby(monday(arrival)).sum()
+    return {pd.Timestamp(w): float(q) for w, q in units.items() if w > after}
+
+
+def starting_position(product: str, level: str = "MANUFACTURER", scenario: Scenario | None = None) -> dict:
+    """Stock at the end of the history, and orders still on the way:
+    open purchase orders from the history plus the requisitions we already sent to SAP."""
     t = _tables()
     inv = t["inventory"]
     inv = inv[(inv.Product == product) & (inv.Level == level)]
@@ -138,10 +173,14 @@ def starting_position(product: str, level: str = "MANUFACTURER") -> dict:
     arrival = pd.to_datetime(dl.ActualDeliveryWeek).fillna(
         pd.to_datetime(dl.PlannedDeliveryWeek) + pd.to_timedelta(dl.DelayWeeks * 7, unit="D"))
     open_po = dl[arrival > last_week].assign(Arrival=arrival[arrival > last_week])
-    incoming = open_po.groupby("Arrival")["OrderQuantity"].sum()
+    incoming = {pd.Timestamp(k): float(v) for k, v in open_po.groupby("Arrival")["OrderQuantity"].sum().items()}
+    in_sap = already_requested(product, last_week, scenario)
+    for week, units in in_sap.items():
+        incoming[week] = incoming.get(week, 0.0) + units
     return {"last_week": last_week,
             "stock": float(last.StockQuantity) - float(last.BacklogQuantity),
-            "incoming": {pd.Timestamp(k): float(v) for k, v in incoming.items()}}
+            "incoming": incoming,
+            "already_in_sap": in_sap}
 
 
 def action_arrival(action: Action, pp: dict) -> tuple[pd.Timestamp, float] | None:
@@ -167,14 +206,14 @@ def action_arrival(action: Action, pp: dict) -> tuple[pd.Timestamp, float] | Non
 
 
 def project_inventory_table(product: str, forecast_df: pd.DataFrame,
-                            actions: list[Action] | None = None) -> pd.DataFrame:
+                            actions: list[Action] | None = None, scenario: Scenario | None = None) -> pd.DataFrame:
     """Manufacturer stock week by week: start stock + arrivals - forecast demand.
 
     Columns: WeekStart, Product, ProjectedStock, ShortageQuantity
     ShortageQuantity = demand of that week that cannot be served (stock never goes below 0).
     """
     pp = product_params(product)
-    start = starting_position(product)
+    start = starting_position(product, scenario=scenario)  # scenario: a late supplier delays our SAP orders too
     arrivals = dict(start["incoming"])
     for a in actions or []:
         if a.product != product:

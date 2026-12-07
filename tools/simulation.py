@@ -91,7 +91,7 @@ def seasonal_expectation(product: str, weeks) -> list[float]:
 def simulate_series(demand, product: str, policy: str = "baseline", *,
                     warmup=None, delay_weeks: int = 0, alt_delay_weeks: int = 0,
                     actions: list[Action] | None = None,
-                    start_week=None, expected=None) -> pd.DataFrame:
+                    start_week=None, expected=None, ordered: dict[int, float] | None = None) -> pd.DataFrame:
     """Replay the chain on ANY weekly demand series. Returns one row per simulated week.
 
     demand       list / Series of weekly customer demand (the weeks that are scored)
@@ -102,6 +102,8 @@ def simulate_series(demand, product: str, policy: str = "baseline", *,
     expected     optional shared seasonal forecast for warmup + demand weeks (+ a few weeks after).
                  Coordinated mode then scales it by how real demand compares to it lately.
                  Without it, coordinated mode uses the 4-week average, like baseline.
+    ordered      orders already placed in SAP, {scored week index: units arriving}. Both policies see them
+                 on the way, so neither orders the same units again.
     """
     if policy not in ("baseline", "coordinated"):
         raise ValueError(f"unknown policy {policy!r}")
@@ -158,6 +160,9 @@ def simulate_series(demand, product: str, policy: str = "baseline", *,
         scored = t >= n_warm
         week_in_scenario = t - n_warm
         delayed_now = delay_weeks > 0 and 0 <= week_in_scenario < DELAY_WINDOW
+        if t == n_warm:  # today: orders already in SAP are on the way (the replayed past didn't know them)
+            for i, units in (ordered or {}).items():
+                mfg_pipeline[n_warm + i] = mfg_pipeline.get(n_warm + i, 0.0) + units
         # 1) receipts
         dist_stock += dist_pipeline.pop(0)
         mfg_stock += mfg_pipeline.pop(t, 0.0) + action_supply.get(t, 0.0)
@@ -294,8 +299,10 @@ def _alt_delay_for(product: str, scenario: Scenario) -> int:
 
 
 def simulate_detail(scenario: Scenario, actions: list[Action] | None = None,
-                    policy: str = "baseline", horizon: int = DEFAULT_HORIZON) -> tuple[Kpis, dict]:
-    """KPIs plus the week-by-week traces per product (for the dashboard and live mode)."""
+                    policy: str = "baseline", horizon: int = DEFAULT_HORIZON,
+                    with_sap_orders: bool = False) -> tuple[Kpis, dict]:
+    """KPIs plus the week-by-week traces per product (for the dashboard and live mode).
+    with_sap_orders: count the purchase requisitions already in SAP as on the way (planning from today)."""
     from tools.interfaces import load_tables
     products = scenario.products or load_tables()["products"].Product.tolist()
     traces, per_product = {}, []
@@ -305,14 +312,23 @@ def simulate_detail(scenario: Scenario, actions: list[Action] | None = None,
         lead = product_params(p)["main_lt_weeks"] + scenario.supplier_delay_weeks + 2
         extra = [demand.index[-1] + pd.Timedelta(weeks=k) for k in range(1, lead + 1)]
         expected = seasonal_expectation(p, list(hist.index) + list(demand.index) + extra)
+        ordered = _sap_orders(p, scenario, demand.index[0]) if with_sap_orders else None
         tr = simulate_series(demand.values, p, policy, warmup=hist.tolist(),
                              delay_weeks=_delay_for(p, scenario), alt_delay_weeks=_alt_delay_for(p, scenario), actions=actions,
-                             start_week=demand.index[0], expected=expected)
+                             start_week=demand.index[0], expected=expected, ordered=ordered)
         tr.insert(0, "WeekStart", [d.date() for d in demand.index])
         traces[p] = tr
         per_product.append(kpis_from_trace(tr))
     return combine(per_product), traces
 
 
+def _sap_orders(product: str, scenario: Scenario, start: pd.Timestamp) -> dict[int, float]:
+    """Requisitions already in SAP, by week index from `start` (a late supplier's ones arrive later)."""
+    from tools.inventory import already_requested
+    arriving = already_requested(product, start - pd.Timedelta(days=1), scenario)
+    return {(week - start).days // 7: units for week, units in arriving.items()}
+
+
 def run(scenario: Scenario, actions: list[Action] | None = None, policy: str = "baseline") -> Kpis:
-    return simulate_detail(scenario, actions, policy)[0]
+    """The planning flow: plans are tested from today, so orders already in SAP count."""
+    return simulate_detail(scenario, actions, policy, with_sap_orders=True)[0]

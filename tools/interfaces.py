@@ -66,14 +66,15 @@ def safety_stock(product: str, service_level: float = 0.95) -> dict:
 
 
 def project_inventory(product: str, forecast_df: pd.DataFrame,
-                      actions: list[Action] | None = None) -> pd.DataFrame:
+                      actions: list[Action] | None = None, scenario: Scenario | None = None) -> pd.DataFrame:
     """Columns: WeekStart, Product, ProjectedStock, ShortageQuantity.
 
-    Manufacturer stock: last stock + open purchase orders + actions - forecast demand.
+    Manufacturer stock: last stock + open purchase orders + requisitions already in SAP + actions - forecast demand.
+    scenario (optional): if it makes a supplier late, that supplier's SAP requisitions arrive later too.
     How each action type adds stock: tools.inventory.action_arrival().
     """
     from tools.inventory import project_inventory_table
-    return project_inventory_table(product, forecast_df, actions)
+    return project_inventory_table(product, forecast_df, actions, scenario)
 
 
 def simulate(scenario: Scenario, actions: list[Action] | None = None,

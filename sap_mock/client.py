@@ -32,6 +32,13 @@ BUYABLE = {ActionType.PURCHASE, ActionType.SWITCH_SUPPLIER, ActionType.EXPEDITE}
 EXPEDITE_DAYS = 7  # an expedited order arrives after one week (same as tools/inventory.py)
 
 
+def _date(value: str) -> date:
+    """SAP OData v2 date ("/Date(1799020800000)/") or ISO text -> date."""
+    if value.startswith("/Date("):
+        return date(1970, 1, 1) + timedelta(milliseconds=int(value[6:].split(")")[0].split("+")[0]))
+    return date.fromisoformat(value[:10])
+
+
 class SapClient:
     def __init__(self):
         self.mode = os.getenv("SAP_MODE", "mock")
@@ -82,6 +89,16 @@ class SapClient:
         flt = f"Product eq '{product}'" if product else None
         return pd.DataFrame(self._get(f"{ODATA}/API_PURCHASEORDER_PROCESS_SRV/A_PurchaseOrder",
                                       **{"$filter": flt}))
+
+    def purchase_requisitions(self) -> pd.DataFrame:
+        """Items of the purchase requisitions already in SAP (ordered by us, not arrived yet).
+        Columns: PurchaseRequisition, Material, RequestedQuantity, DeliveryDate, Supplier ("" = main supplier)"""
+        rows = [{"PurchaseRequisition": item["PurchaseRequisition"], "Material": item["Material"],
+                 "RequestedQuantity": float(item["RequestedQuantity"]), "DeliveryDate": _date(item["DeliveryDate"]),
+                 "Supplier": item.get("FixedSupplier", "")}
+                for header in self._get(f"{ODATA}/API_PURCHASEREQ_PROCESS_SRV/A_PurchaseRequisitionHeader")
+                for item in header["to_PurchaseReqnItem"]["results"]]
+        return pd.DataFrame(rows, columns=["PurchaseRequisition", "Material", "RequestedQuantity", "DeliveryDate", "Supplier"])
 
     # ------------------------------------------------------------ write
     def create_purchase_requisition(self, actions: list[Action],

@@ -33,7 +33,9 @@ How to write:
 - Very short: the planner sees all numbers in a table next to your text, so use at most one number.
 - Simple English for a planner, no technical terms. Never write "allowed": say "below the target" instead.
 - Use only the numbers you are given, and never calculate, estimate or add new ones. You may round them.
-- "baseline" is today's way of ordering. Use it to show what the plan improves."""
+- "baseline" is today's way of ordering. Use it to show what the plan improves.
+- "already_ordered_in_sap" lists units ordered earlier that are still on the way. Every plan already counts them,
+  so nothing is ordered twice. If it is not empty, say so briefly."""
 
 
 class Tradeoff(BaseModel):
@@ -73,6 +75,15 @@ def _units(actions: list[Action], *types: ActionType) -> int:
     return sum(a.quantity for a in actions if a.type in types)
 
 
+def _already_ordered(scenario) -> dict[str, int]:
+    """{product: units} ordered earlier in SAP and still on the way (empty if none)."""
+    from tools.interfaces import load_tables
+    from tools.inventory import starting_position
+    products = scenario.products or load_tables()["products"].Product.tolist()
+    units = {p: int(sum(starting_position(p, scenario=scenario)["already_in_sap"].values())) for p in products}
+    return {p: u for p, u in units.items() if u}
+
+
 def facts_for_claude(state: State, baseline: Kpis) -> dict:
     """Everything Claude may talk about."""
     def numbers(kpis: Kpis) -> dict:
@@ -94,6 +105,7 @@ def facts_for_claude(state: State, baseline: Kpis) -> dict:
             "extra_units_produced": _units(o.actions, ActionType.PREBUILD, ActionType.PRODUCE_OVERTIME),
         } for o in options],
         # Texts of fake agents are left out: Claude would treat them as facts
+        "already_ordered_in_sap": _already_ordered(state["scenario"]),
         "agents_said": [{"agent": p.agent.value, "summary": p.summary, "why": p.rationale}
                         for p in state["proposals"] if not p.summary.startswith("[stub]")],
     }
