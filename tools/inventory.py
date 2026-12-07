@@ -18,6 +18,7 @@ order-up-to level = d * (LT + 1) + safety stock (order enough to get back up to 
 
 from __future__ import annotations
 
+import logging
 from statistics import NormalDist
 
 import numpy as np
@@ -125,8 +126,25 @@ def safety_stock_details(product: str, service_level: float = 0.95) -> dict:
 
 # ---------- inventory projection ------------------------------------------------------------------
 
+def already_requested(product: str, after: pd.Timestamp) -> dict[pd.Timestamp, float]:
+    """Purchase requisitions already sent to SAP (Approve button) that arrive after `after`,
+    as {Monday of the arrival week: units}. Counting them stops the agents ordering the same gap twice.
+    If SAP can't be read, nothing is counted (the planning still works)."""
+    try:
+        from sap_mock.client import get_client
+        prs = get_client().purchase_requisitions()
+    except Exception as error:
+        logging.warning("Could not read the purchase requisitions from SAP: %s", error)
+        return {}
+    prs = prs[prs.Material == product]
+    weeks = pd.to_datetime(prs.DeliveryDate).dt.to_period("W-SUN").dt.start_time  # Monday of the week
+    units = prs.RequestedQuantity.groupby(weeks).sum()
+    return {pd.Timestamp(w): float(q) for w, q in units.items() if w > after}
+
+
 def starting_position(product: str, level: str = "MANUFACTURER") -> dict:
-    """Stock at the end of the history, and open purchase orders still on the way."""
+    """Stock at the end of the history, and orders still on the way:
+    open purchase orders from the history plus the requisitions we already sent to SAP."""
     t = _tables()
     inv = t["inventory"]
     inv = inv[(inv.Product == product) & (inv.Level == level)]
@@ -138,10 +156,14 @@ def starting_position(product: str, level: str = "MANUFACTURER") -> dict:
     arrival = pd.to_datetime(dl.ActualDeliveryWeek).fillna(
         pd.to_datetime(dl.PlannedDeliveryWeek) + pd.to_timedelta(dl.DelayWeeks * 7, unit="D"))
     open_po = dl[arrival > last_week].assign(Arrival=arrival[arrival > last_week])
-    incoming = open_po.groupby("Arrival")["OrderQuantity"].sum()
+    incoming = {pd.Timestamp(k): float(v) for k, v in open_po.groupby("Arrival")["OrderQuantity"].sum().items()}
+    in_sap = already_requested(product, last_week)
+    for week, units in in_sap.items():
+        incoming[week] = incoming.get(week, 0.0) + units
     return {"last_week": last_week,
             "stock": float(last.StockQuantity) - float(last.BacklogQuantity),
-            "incoming": {pd.Timestamp(k): float(v) for k, v in incoming.items()}}
+            "incoming": incoming,
+            "already_in_sap": in_sap}
 
 
 def action_arrival(action: Action, pp: dict) -> tuple[pd.Timestamp, float] | None:
