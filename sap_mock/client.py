@@ -92,12 +92,13 @@ class SapClient:
 
     def purchase_requisitions(self) -> pd.DataFrame:
         """Items of the purchase requisitions already in SAP (ordered by us, not arrived yet).
-        Columns: PurchaseRequisition, Material, RequestedQuantity, DeliveryDate"""
+        Columns: PurchaseRequisition, Material, RequestedQuantity, DeliveryDate, Supplier ("" = main supplier)"""
         rows = [{"PurchaseRequisition": item["PurchaseRequisition"], "Material": item["Material"],
-                 "RequestedQuantity": float(item["RequestedQuantity"]), "DeliveryDate": _date(item["DeliveryDate"])}
+                 "RequestedQuantity": float(item["RequestedQuantity"]), "DeliveryDate": _date(item["DeliveryDate"]),
+                 "Supplier": item.get("FixedSupplier", "")}
                 for header in self._get(f"{ODATA}/API_PURCHASEREQ_PROCESS_SRV/A_PurchaseRequisitionHeader")
                 for item in header["to_PurchaseReqnItem"]["results"]]
-        return pd.DataFrame(rows, columns=["PurchaseRequisition", "Material", "RequestedQuantity", "DeliveryDate"])
+        return pd.DataFrame(rows, columns=["PurchaseRequisition", "Material", "RequestedQuantity", "DeliveryDate", "Supplier"])
 
     # ------------------------------------------------------------ write
     def create_purchase_requisition(self, actions: list[Action],

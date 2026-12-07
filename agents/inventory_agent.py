@@ -32,7 +32,7 @@ from agents.explain import explain
 from agents.state import State
 from contracts.models import Action, ActionType, AgentName, AgentProposal, Scenario
 from tools.interfaces import load_tables, project_inventory
-from tools.inventory import product_params, safety_stock_details
+from tools.inventory import product_params, safety_stock_details, starting_position
 from tools.simulation import scenario_demand
 
 GOAL = "Deliver at least 95% of demand on time without piling up stock"
@@ -54,7 +54,7 @@ def assess_product(product: str, scenario: Scenario, forecasts: dict | None = No
                    service_level: float = SERVICE_LEVEL) -> dict:
     """All inventory facts for one product, from the tools. Used by the agent and the dashboard."""
     fc = _forecast_table(product, scenario, forecasts)
-    proj = project_inventory(product, fc)
+    proj = project_inventory(product, fc, scenario=scenario)
     ss = safety_stock_details(product, service_level)
     pp = product_params(product)
 
@@ -98,6 +98,8 @@ def assess_product(product: str, scenario: Scenario, forecasts: dict | None = No
         "weeks_of_cover_end": round(cover_end, 1),
         "order_quantity": qty,
         "start_week": weeks[0].date(),
+        # ordered earlier with Approve and still on the way: already counted in the stock above, never ordered again
+        "already_ordered_in_sap": int(sum(starting_position(product, scenario=scenario)["already_in_sap"].values())),
         "late_delivery_share": ss["late_delivery_share"],
     }
 
@@ -181,6 +183,6 @@ def inventory_agent(state: State) -> dict:
     if text.summary != proposal.summary:  # Claude answered; otherwise keep the agent's own two texts
         proposal = proposal.model_copy(update={"summary": text.summary, "rationale": text.rationale})
     return {
-        "projections": {p: project_inventory(p, f) for p, f in forecasts.items()},
+        "projections": {p: project_inventory(p, f, scenario=scenario) for p, f in forecasts.items()},
         "proposals": [proposal],
     }
